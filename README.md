@@ -1,4 +1,4 @@
-# Nihongo Loop v1.0 — GitHub Pages
+# Nihongo Loop v1.2 — GitHub Pages
 
 Bản tĩnh cho mục đích tự học cá nhân, chuyển từ v0.9 Cloud (nền v0.6.11 PC). Không cần Render, Python, Node, server hay máy tính luôn bật. Không có chức năng NHK hoặc phát giọng đọc tự động. Nút Tạm dừng/Tiếp tục học chỉ điều khiển bộ đếm điểm danh, không phải Play/Stop âm thanh.
 
@@ -31,3 +31,26 @@ Hướng dẫn chính thức: https://docs.github.com/en/pages/getting-started-w
 ## 4. Kiểm thử
 
 16 phép kiểm tra engine với fetch và IndexedDB mô phỏng: nhập kho gốc, bảo toàn văn bản, checkpoint, chuyển model, furigana có sẵn, nhận diện từ, TXT và giải nén phần XML DOCX. 39 phép kiểm tra logic chu kỳ. Kiểm tra cú pháp JS. Chưa chạy được giao diện trình duyệt hoặc API thật trong môi trường kiểm thử (truy cập trình duyệt bị chặn). Chưa triển khai GitHub thực tế.
+
+
+## 5. Cập nhật v1.1 từ v1.0 (giữ dữ liệu)
+
+Trước khi cập nhật, vào Điểm danh → Xuất tiến độ JSON, và Kho ngữ pháp → Xuất kho học JSON để sao lưu. Nếu đang nhập câu trả lời chưa hoàn thành trên v1.0, sao chép thủ công vì v1.0 chưa lưu nội dung trả lời vào bộ nhớ lâu dài. Chờ nhóm AI đang xử lý hoàn tất nếu có thể. Đóng các tab ứng dụng cũ. Upload các file bản vá vào đúng thư mục gốc repository đang sử dụng, commit và mở lại cùng địa chỉ GitHub Pages sau khi triển khai thành công. Không tạo repo hoặc URL mới nếu muốn tiếp tục dùng dữ liệu cũ. Tải lại trang (Ctrl+F5 trên PC).
+
+- Không đổi namespace localStorage hoặc tên/version IndexedDB từ v1.0. Tiến độ, bài hiện tại, kho học, cấu hình API, bản nháp đọc và các checkpoint đã lưu được giữ nguyên trên cùng trình duyệt và địa chỉ website. Dữ liệu mới được bổ sung trường schemaVersion, studyMode, answers, feedback, savedLessons và studyTopics mà không xóa dữ liệu cũ.
+- Từ v1.1, câu trả lời và nhận xét AI của bài hiện tại cũng được lưu. Khi tự chọn đổi kỹ năng, giữ bài đang học trong bộ nhớ tiến độ để quay lại. Không tính thời gian khi đóng tab; bấm Tiếp tục học để chạy lại đồng hồ.
+- Theo thứ tự (mặc định): Đọc → Nói → Dịch → Đọc. Sau đủ 5 phút, chọn giữ kỹ năng hoặc chuyển đúng một bước vào ngày học tiếp theo.
+- Tự chọn: chọn bất kỳ kỹ năng nào cho hôm nay, kể cả trước khi đủ 5 phút. Tổng thời gian học có focus trong ngày được cộng dồn giữa các kỹ năng. Đủ 5 phút mới mở chọn bất kỳ kỹ năng nào cho ngày học tiếp theo; nếu chưa chọn, ứng dụng hỏi vào ngày học tiếp theo. Nếu chưa đủ 5 phút, ngày mới mặc định giữ kỹ năng cuối cùng (vẫn có thể tự chọn lại trong chế độ này). Lịch điểm danh hiển thị kỹ năng được chọn cuối cùng trong ngày. Có thể đổi chế độ; lựa chọn ngày mai không tương thích với chế độ mới sẽ bị bỏ, không ảnh hưởng điểm danh.
+- Tiến độ và kho học không đồng bộ sang thiết bị khác. Xóa dữ liệu website hoặc trình duyệt có thể mất dữ liệu; file tiến độ và file kho học vẫn là hai bản sao lưu riêng, không chứa API key hoặc toàn bộ checkpoint IndexedDB. Việc cập nhật không phục hồi nội dung chưa từng được lưu. Nếu bộ nhớ đầy, ứng dụng hiển thị cảnh báo.
+- Kiểm thử v1.1: 93 phép kiểm tra logic với dữ liệu localStorage/DOM mô phỏng, gồm chuyển đổi tiến độ v1.0, giữ API và nháp, lưu câu trả lời, đổi kỹ năng và quy tắc 5 phút. Kiểm tra cú pháp JS, giữ nguyên cấu trúc IndexedDB và khóa checkpoint. Trình duyệt thật bị chặn truy cập localhost trong môi trường kiểm thử; chưa triển khai trực tiếp GitHub hoặc gọi API thực tế.
+
+
+## v1.2 — Đồng hồ học theo ngày trên thiết bị
+- Cộng dồn thời gian học có focus qua nhiều phiên trong cùng ngày, kể cả đóng/mở tab hoặc trình duyệt. Sau khi mở lại bài đã lưu, bấm Tiếp tục học để đếm tiếp.
+- Giữ dữ liệu v1.1: khóa localStorage, IndexedDB, API, kho học, nháp, bài học và lịch điểm danh không đổi. Nâng cấp số giây đã lưu sang thời gian tính theo mili giây, vẫn giữ trường seconds tương thích bản cũ.
+- Ngày được xác định bằng ngày/giờ địa phương của thiết bị (không dùng UTC). Khi sang ngày mới, bộ đếm bắt đầu 00:00; ngày cũ giữ nguyên trong lịch sử. Phiên học được tạm dừng để bắt đầu ngày mới; chọn kỹ năng nếu cần và bấm Tiếp tục học. Nếu thiết bị quay lại một ngày từng học, lịch sử của ngày đó được giữ.
+- Kiểm tra ngày ở mỗi nhịp đếm, lúc đổi focus, đổi trạng thái hiển thị và pageshow. Không đếm khi tab ẩn, mất focus, tạm dừng, đóng hoặc bị treo/ngủ. Khoảng thời gian không quan sát được không được cộng. Nếu có học liên tục qua nửa đêm và hai mẫu thời gian liên tiếp hợp lệ, chỉ phần trước nửa đêm được cộng vào ngày cũ, không chuyển sang ngày mới.
+- Chỉ đủ 5 phút trong cùng ngày mới được điểm danh và mở chọn kỹ năng tiếp theo. Không cộng dồn sang ngày khác. Tiếp tục dùng một tab học trên cùng trình duyệt để tránh ghi đè tiến độ giữa nhiều tab.
+- Cập nhật từ v1.1: sao lưu tiến độ và kho học, đóng các tab cũ, ghi đè file trong bản vá lên repository hiện tại, chờ GitHub Pages triển khai và mở lại cùng URL. Không xóa dữ liệu website.
+
+Kiểm thử v1.2: 58 phép kiểm tra logic đồng hồ và khôi phục dữ liệu với DOM, đồng hồ và localStorage mô phỏng, chạy thành công ở cả Asia/Bangkok và America/New_York. Chưa kiểm thử trực tiếp trên GitHub Pages hoặc thiết bị thực tế.

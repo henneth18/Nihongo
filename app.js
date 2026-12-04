@@ -1,48 +1,58 @@
 'use strict';
 const $=id=>document.getElementById(id), modes=['read','speak','translate'], names=['Luyện đọc','Luyện nói','Luyện dịch'], descs=['Đọc văn bản tiếng Nhật, tự hiểu nội dung rồi kiểm tra bản dịch.','Đọc thành tiếng và nhập vai trong hội thoại tiếng Nhật.','Dịch Việt → Nhật và Nhật → Việt, đối chiếu lời giải.'];
 const SCOPE='nihongo-pages-v1:'+location.pathname.replace(/index\.html$/,'').replace(/\/$/,'')+':';
-const KEY=SCOPE+'progress', APP_VERSION='1.0', DRAFT_KEY=SCOPE+'draft';
+const KEY=SCOPE+'progress', APP_VERSION='1.2', DRAFT_KEY=SCOPE+'draft';
 let backendReady=false, isCloud=false, docSupport=false;
 function validLesson(l){return !!l && l.pending!==true && Array.isArray(l.sentences) && l.sentences.length>0 && l.sentences.every(x=>x && typeof x.ja==='string' && x.ja.trim() && typeof x.vi==='string' && Array.isArray(x.grammar)) && Array.isArray(l.exercises);}
 function today(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function parseDate(s){let [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
+function dayMilliseconds(d){const old=Number.isFinite(d?.seconds)?Math.max(0,Math.floor(d.seconds*1000)):0;return Math.max(old,Number.isFinite(d?.studyMs)?Math.max(0,Math.floor(d.studyMs)):0);}
 function readLocal(){try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}}
-let state=Object.assign({days:{},step:0,lesson:null,lessonStep:-1,focusCounts:{},furigana:true,newVocab:{},ignoredVocab:{},vocabLessonSeq:0},readLocal());
+// The storage namespace is deliberately independent of the app version.
+function upgradeState(x){
+    const y=Object.assign({days:{},step:0,lesson:null,lessonStep:-1,focusCounts:{},furigana:true,newVocab:{},ignoredVocab:{},vocabLessonSeq:0},x);
+    y.studyMode=y.studyMode==='free'?'free':'ordered';y.answers??={};y.feedback??={};y.savedLessons??={};y.studyTopics??={};
+    // Migrate previously stored whole seconds without changing the storage namespace.
+    for(const d of Object.values(y.days||{})){if(d&&typeof d==='object'){d.studyMs=dayMilliseconds(d);d.seconds=Math.floor(d.studyMs/1000);d.complete=d.seconds>=300;}}
+    y.schemaVersion=3;return y;
+}
+let state=upgradeState(readLocal());
 const CONFIG_KEY=SCOPE+'config';
 const emptyConfig=()=>({provider:'gemini',model:'gemini-3.8-flash',key:'',autoFallback:true});
 function parseConfig(raw){const c=JSON.parse(raw||'{}');return {provider:'gemini',model:LocalEngine.MODEL_LIST.includes(c?.model)?c.model:LocalEngine.MODEL_LIST[0],key:typeof c?.key==='string'?c.key:'',autoFallback:c?.autoFallback!==false};}
 function loadConfig(){try{return parseConfig(localStorage.getItem(CONFIG_KEY));}catch{return emptyConfig();}}
 let config=loadConfig();
-let library={grammar:[],sources:[],imports:[],vocabCount:0}, focus=[],running=false, view='study', date=today(), last=performance.now(), activeTab=true, answers={}, recognition=null;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){$('status').textContent='Không lưu được tiến độ: '+e.message}}
-// A completed day unlocks exactly one next step. A choice never changes that day's skill.
-function nextDayRecord(previous){
-    if(!previous)return {step:0,seconds:0,complete:false};
+let library={grammar:[],sources:[],imports:[],vocabCount:0}, focus=[],running=false, view='study', date=today(), clockSample=null, answers=state.answers, recognition=null;
+function save(){state.answers=answers;try{localStorage.setItem(KEY,JSON.stringify(state));$('storageNotice').hidden=true;}catch(e){$('storageNotice').hidden=false;$('storageNotice').textContent='Không lưu được tiến độ: '+e.message+'. Hãy xuất bản sao lưu trước khi đóng trang.';}}
+function clearActive(){state.lesson=null;state.lessonStep=-1;state.revealed=false;answers={};state.feedback={};}
+function storeActive(){if(state.lesson&&state.lessonStep>=0)state.savedLessons[modes[state.lessonStep%3]]={lesson:state.lesson,revealed:!!state.revealed,answers,feedback:state.feedback};}
+function stepForSkill(step,skill){return step-step%3+modes.indexOf(skill);}
+function loadActive(step,keep){if(state.lessonStep===step&&state.lesson)return;const old=state.lessonStep>=0?modes[state.lessonStep%3]:null, target=modes[step%3];if(state.lesson&&old===target){state.lessonStep=step;return;}if(keep)storeActive();clearActive();if(keep&&state.savedLessons[target]){const slot=state.savedLessons[target];delete state.savedLessons[target];if(validLesson(slot.lesson)){state.lesson=slot.lesson;state.lessonStep=step;state.revealed=slot.revealed;answers=slot.answers||{};state.feedback=slot.feedback||{};}}}
+function canChangeToday(){return !$('generate').disabled&&!$('uploadReading').disabled&&!recognition;}
+
+// Ordered mode remains compatible with v1.0 day records. Free mode can select any skill.
+function nextDayRecord(previous,policy='ordered'){
+    if(!previous)return {step:0,seconds:0,studyMs:0,complete:false};
     const eligible=previous.seconds>=300||previous.choicePending===true;
     const choice=previous.seconds>=300?previous.nextChoice:null;
-    return {step:previous.step+(eligible&&choice==='advance'?1:0),seconds:0,complete:false,
-        choicePending:eligible&&choice!=='stay'&&choice!=='advance'};
+    let step=previous.step;
+    if(eligible&&policy==='free'&&previous.seconds>=300&&modes.includes(previous.nextSkill))return {step:stepForSkill(step,previous.nextSkill),seconds:0,studyMs:0,complete:false,choicePending:false};
+    if(eligible&&choice==='advance')step++;
+    return {step,seconds:0,studyMs:0,complete:false,choicePending:eligible&&choice!=='stay'&&choice!=='advance'};
 }
 function applyDayChoice(day,choice){
     if(choice!=='stay'&&choice!=='advance')return false;
-    if(day.choicePending===true&&day.seconds===0){
-        if(choice==='advance')day.step++;
-        day.choicePending=false;
-        return true;
-    }
+    if(day.choicePending===true&&day.seconds===0){if(choice==='advance')day.step++;day.choicePending=false;return true;}
     if(day.seconds>=300){day.nextChoice=choice;return true;}
     return false;
 }
 function syncDayStep(){
     state.step=state.days[date].step;
-    if(state.lessonStep!==state.step){state.lesson=null;state.lessonStep=-1;state.revealed=false;answers={};}
+    loadActive(state.step,state.studyMode==='free');
 }
 function initDay(){
     const t=today();
-    if(!state.days[t]){
-        const prev=Object.keys(state.days).filter(x=>x<t).sort().pop();
-        state.days[t]=nextDayRecord(prev?state.days[prev]:null);
-    }
+    if(!state.days[t]){const prev=Object.keys(state.days).filter(x=>x<t).sort().pop();state.days[t]=nextDayRecord(prev?state.days[prev]:null,state.studyMode);}
     date=t;syncDayStep();save();
 }
 initDay(); const mode=()=>modes[state.step%3];
@@ -61,38 +71,81 @@ async function loadLibrary(){try{library=await api('library');chooseFocus();rend
 $('importPack').onchange=async()=>{const f=$('importPack').files?.[0];$('importPack').value='';if(!f)return;try{if(f.size>25*1024*1024)throw Error('File kho học quá lớn.');const r=await LocalEngine.importPack(JSON.parse(await f.text()));await loadLibrary();$('importStatus').textContent=`Đã nhập ${r.grammar} mục ngữ pháp và ${r.vocab} mục từ vựng trên trình duyệt này.`;if(state.lesson)await ensureVocab(state.lesson,true);}catch(e){$('importStatus').textContent=e.message;}};
 $('exportPack').onclick=async()=>{try{const l=await LocalEngine.loadLib();const u=URL.createObjectURL(new Blob([JSON.stringify(l)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='nihongo-library.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(e){$('importStatus').textContent=e.message;}};
 function renderSkillChoice(){
-    const d=state.days[date], pending=d.choicePending===true, eligible=d.seconds>=300;
-    $('skillChoice').hidden=!(pending||eligible);
-    const current=names[d.step%3], next=names[(d.step+1)%3];
-    $('skillChoiceTitle').textContent=pending?'Chọn kỹ năng hôm nay':'Chọn kỹ năng ngày mai';
-    $('staySkill').textContent='Tiếp tục '+current.toLowerCase();
-    $('advanceSkill').textContent='Chuyển sang '+next.toLowerCase();
-    for(const [id,choice] of [['staySkill','stay'],['advanceSkill','advance']]){
-        const b=$(id), selected=!pending&&d.nextChoice===choice;
-        b.classList.toggle('primary',selected);b.classList.toggle('secondary',!selected);
-        b.setAttribute('aria-pressed',String(selected));
+    const d=state.days[date],pending=d.choicePending===true,eligible=d.seconds>=300,free=state.studyMode==='free';
+    $('studyPolicy').value=state.studyMode;$('freeToday').hidden=!free;$('skillChoice').hidden=free||!(pending||eligible);$('freeTomorrow').hidden=!free||!eligible;
+    const busy=!canChangeToday();$('studyPolicy').disabled=busy;
+    for(const b of document.querySelectorAll('[data-today-skill]')){const selected=!pending&&b.dataset.todaySkill===modes[d.step%3];b.classList.toggle('primary',selected);b.classList.toggle('secondary',!selected);b.setAttribute('aria-pressed',String(selected));b.disabled=busy;}
+    for(const b of document.querySelectorAll('[data-next-skill]')){const selected=d.nextSkill===b.dataset.nextSkill;b.classList.toggle('primary',selected);b.classList.toggle('secondary',!selected);b.setAttribute('aria-pressed',String(selected));b.disabled=!eligible;}
+    $('freeTodayNote').textContent=pending?'Chọn kỹ năng để bắt đầu hôm nay.':'Tự chọn một trong ba kỹ năng. Đổi kỹ năng vẫn giữ bài đang làm và thời gian đã học.';
+    $('freeTomorrowNote').textContent=d.nextSkill?'Đã chọn: ngày học tiếp theo '+names[modes.indexOf(d.nextSkill)].toLowerCase()+'.':'Đã đủ 5 phút. Chọn bất kỳ kỹ năng nào cho ngày học tiếp theo.';
+    const current=names[d.step%3],next=names[(d.step+1)%3];
+    $('skillChoiceTitle').textContent=pending?'Chọn kỹ năng hôm nay':'Chọn kỹ năng ngày mai';$('staySkill').textContent='Tiếp tục '+current.toLowerCase();$('advanceSkill').textContent='Chuyển sang '+next.toLowerCase();
+    for(const [id,choice] of [['staySkill','stay'],['advanceSkill','advance']]){const b=$(id),selected=!pending&&d.nextChoice===choice;b.classList.toggle('primary',selected);b.classList.toggle('secondary',!selected);b.setAttribute('aria-pressed',String(selected));b.disabled=busy;}
+    $('skillChoiceNote').textContent=pending?'Bạn đã đủ điều kiện ở ngày học trước. Chọn một kỹ năng để bắt đầu hôm nay.':d.nextChoice==='stay'||d.nextChoice==='advance'?'Đã lưu: ngày học tiếp theo '+(d.nextChoice==='stay'?current.toLowerCase():next.toLowerCase())+'. Có thể đổi lựa chọn trước ngày mới.':'Đã đủ 5 phút. Chọn trước cho ngày mai hoặc quyết định vào ngày học tiếp theo.';
+}
+function refreshSkill(){running=false;clockSample=null;syncDayStep();save();chooseFocus();renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]|| (mode()==='read'?$('topic').value:'');}
+function chooseSkill(choice){if(today()!==date||state.studyMode!=='ordered'||!canChangeToday())return;const d=state.days[date],pending=d.choicePending===true;if(!applyDayChoice(d,choice))return;if(pending)refreshSkill();else{save();timer();}}
+$('staySkill').onclick=()=>chooseSkill('stay');$('advanceSkill').onclick=()=>chooseSkill('advance');
+$('studyPolicy').onchange=()=>{if(!canChangeToday()||today()!==date){timer();return;}const policy=$('studyPolicy').value;if(policy===state.studyMode)return;const d=state.days[date];if(policy==='free'){if(d.seconds>=300&&['stay','advance'].includes(d.nextChoice))d.nextSkill=modes[(d.step+(d.nextChoice==='advance'?1:0))%3];delete d.nextChoice;}else{if(d.seconds>=300&&d.nextSkill===modes[d.step%3])d.nextChoice='stay';else if(d.seconds>=300&&d.nextSkill===modes[(d.step+1)%3])d.nextChoice='advance';delete d.nextSkill;}state.studyMode=policy;save();renderStudy();};
+for(const b of document.querySelectorAll('[data-today-skill]'))b.onclick=()=>{if(state.studyMode!=='free'||today()!==date||!canChangeToday())return;const d=state.days[date],skill=b.dataset.todaySkill;if(!modes.includes(skill))return;if(!d.choicePending&&skill===mode())return;timer();state.studyTopics[mode()]=$('topic').value;d.step=stepForSkill(d.step,skill);d.choicePending=false;refreshSkill();};
+for(const b of document.querySelectorAll('[data-next-skill]'))b.onclick=()=>{const d=state.days[date];if(state.studyMode!=='free'||today()!==date||d.seconds<300||!modes.includes(b.dataset.nextSkill))return;d.nextSkill=b.dataset.nextSkill;save();timer();};
+// Only count observed, foreground study time; never infer activity from elapsed wall time
+// while the tab was closed, suspended, hidden or the device was asleep.
+const MAX_CLOCK_GAP_MS=2200;
+function clockEligible(){return !!(state.days[date]&&!state.days[date].choicePending&&running&&view==='study'&&state.lesson&&state.lessonStep===state.step&&!document.hidden&&document.hasFocus());}
+function addStudyTime(ms){
+    if(!(ms>0))return;
+    const d=state.days[date];if(!d)return;
+    d.studyMs=dayMilliseconds(d)+Math.floor(ms);d.seconds=Math.floor(d.studyMs/1000);
+    if(d.seconds>=300&&!d.complete){d.complete=true;for(const id of state.lesson?.focusUsed||[])state.focusCounts[id]=(state.focusCounts[id]||0)+1;}
+    save();
+}
+function takeClockSample(ending=false){
+    const wall=Date.now(),end=new Date(wall);end.setHours(24,0,0,0);
+    const sample={day:today(),mono:performance.now(),wall,midnight:end.getTime(),active:clockEligible()};
+    const previous=clockSample;clockSample=sample;
+    // Require both ends of a short interval to be active (or a foreground exit event), same local calendar day,
+    // and a consistent wall clock. A date/time adjustment must not add phantom time.
+    if(!previous||!previous.active||(!sample.active&&!ending)||sample.day!==date||previous.day!==date)return;
+    const elapsed=sample.mono-previous.mono,wallElapsed=sample.wall-previous.wall;
+    if(elapsed>0&&elapsed<=MAX_CLOCK_GAP_MS&&wallElapsed>=0&&Math.abs(wallElapsed-elapsed)<=1000){
+        // Keep sub-second precision even if UI callbacks occur frequently.
+        const whole=Math.floor(elapsed);if(whole>0){clockSample.mono=previous.mono+whole;addStudyTime(whole);}
+        else clockSample.mono=previous.mono;
     }
-    $('skillChoiceNote').textContent=pending?'Bạn đã đủ điều kiện ở ngày học trước. Chọn một kỹ năng để bắt đầu hôm nay.'
-        :d.nextChoice==='stay'||d.nextChoice==='advance'?'Đã lưu: ngày học tiếp theo '+(d.nextChoice==='stay'?current.toLowerCase():next.toLowerCase())+'. Có thể đổi lựa chọn trước ngày mới.'
-        :'Đã đủ 5 phút. Chọn trước cho ngày mai hoặc quyết định khi mở ứng dụng vào ngày học tiếp theo.';
 }
-function chooseSkill(choice){
-    if(today()!==date)return; // The timer will initialize the new day before a selection is accepted.
-    const d=state.days[date], pending=d.choicePending===true;
-    if(!applyDayChoice(d,choice))return;
-    if(pending){running=false;syncDayStep();save();chooseFocus();renderStudy();restoreReadingDraft();}
-    else{save();timer();}
+function rollStudyDay(){
+    if(today()===date)return false;
+    // If we observed continuous foreground activity across local midnight, credit
+    // only the portion BEFORE midnight to the old day. Never credit the new day.
+    const previous=clockSample,wall=Date.now(),elapsed=previous?performance.now()-previous.mono:0;
+    if(previous?.active&&previous.day===date&&clockEligible()&&elapsed>0&&elapsed<=MAX_CLOCK_GAP_MS&&wall>=previous.midnight&&Math.abs((wall-previous.wall)-elapsed)<=1000&&today(new Date(previous.wall))===date){
+        addStudyTime(Math.min(elapsed,Math.max(0,previous.midnight-previous.wall)));
+    }
+    // End the previous day's session. Do not carry seconds or fractional time over.
+    running=false;clockSample=null;
+    if(recognition){try{recognition.abort();}catch{}recognition=null;}
+    initDay();chooseFocus();renderStudy();restoreReadingDraft();
+    $('topic').value=state.studyTopics[mode()]|| (mode()==='read'?$('topic').value:'');
+    if(view==='history')renderHistory();
+    return true;
 }
-$('staySkill').onclick=()=>chooseSkill('stay');
-$('advanceSkill').onclick=()=>chooseSkill('advance');
-function timer(){const d=state.days[date];$('clock').textContent=fmt(d.seconds)+' / 05:00';$('bar').style.width=Math.min(d.seconds/300*100,100)+'%';$('timerStatus').textContent=d.choicePending?'Chọn kỹ năng để bắt đầu':d.complete?'✓ Đã điểm danh · '+(d.nextChoice==='stay'?'Ngày mai tiếp tục '+names[state.step%3].toLowerCase():d.nextChoice==='advance'?'Ngày mai sang '+names[(state.step+1)%3].toLowerCase():'Chọn kỹ năng ngày mai'):running&&view==='study'&&!document.hidden&&document.hasFocus()?'Đang tính giờ học':'Tạm dừng / chưa bắt đầu';$('pause').textContent=running?'Tạm dừng':'Tiếp tục học';renderSkillChoice();}
-setInterval(()=>{let now=performance.now(),dt=now-last;last=now;if(today()!==date){running=false;initDay();chooseFocus();renderStudy();restoreReadingDraft();if(view==='history')renderHistory();return}if(!state.days[date].choicePending&&running&&view==='study'&&state.lesson&&state.lessonStep===state.step&&!document.hidden&&document.hasFocus()&&dt<2200){let d=state.days[date];d.seconds++;if(d.seconds>=300&&!d.complete){d.complete=true;for(const id of state.lesson.focusUsed||[])state.focusCounts[id]=(state.focusCounts[id]||0)+1;}save()}timer()},1000);
-function renderStudy(){let i=state.step%3;$('dateLabel').textContent=date+'  ·  VÒNG '+(Math.floor(state.step/3)+1);$('modeTitle').textContent=names[i];$('modeDesc').textContent=descs[i];$('cycle').innerHTML=names.map((n,j)=>`<div class="step ${i===j?'current':''}"><span>0${j+1} · ${i===j?(state.days[date].choicePending?'CHỜ CHỌN':'HÔM NAY'):'CHU KỲ'}</span><strong>${n}</strong></div>`).join('');$('readControls').hidden=i!==0;const pending=state.days[date].choicePending===true;$('controls').hidden=pending||!!state.lesson;$('lesson').hidden=pending||!state.lesson;if(state.lesson&&!pending){try{if(!validLesson(state.lesson))throw Error('Bài học đã lưu không hợp lệ');renderLesson();}catch(e){running=false;$('controls').hidden=false;$('lesson').hidden=true;$('status').textContent='Không hiển thị được bài đã lưu: '+e.message;throw e;}ensureVocab(state.lesson)}timer()}
-function setView(v){view=v;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==v);document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('pageTitle').textContent={study:'Bài học hôm nay',library:'Kho ngữ pháp',history:'Điểm danh',vocabulary:'Sổ từ mới',settings:'Cài đặt AI'}[v];if(v==='history')renderHistory();if(v==='library')renderLibrary();if(v==='vocabulary')renderNotebook();timer()}
+function timer(){if(rollStudyDay())return;takeClockSample();const d=state.days[date],free=state.studyMode==='free';$('clock').textContent=fmt(d.seconds)+' / 05:00';$('bar').style.width=Math.min(d.seconds/300*100,100)+'%';$('timerStatus').textContent=d.choicePending?'Chọn kỹ năng để bắt đầu':d.complete?'✓ Đã điểm danh · '+(free?(d.nextSkill?'Ngày mai '+names[modes.indexOf(d.nextSkill)].toLowerCase():'Chọn kỹ năng ngày mai'):d.nextChoice==='stay'?'Ngày mai tiếp tục '+names[state.step%3].toLowerCase():d.nextChoice==='advance'?'Ngày mai sang '+names[(state.step+1)%3].toLowerCase():'Chọn kỹ năng ngày mai'):running&&view==='study'&&!document.hidden&&document.hasFocus()?'Đang tính giờ học':'Tạm dừng / chưa bắt đầu';$('pause').textContent=running?'Tạm dừng':'Tiếp tục học';renderSkillChoice();}
+setInterval(timer,1000);
+// Mobile browsers and sleeping PCs can suspend intervals. Re-check local date
+// immediately when returning, before any new elapsed time is counted.
+function resetClockOnReturn(){clockSample=null;timer();}
+function onClockExit(){takeClockSample(true);clockSample=null;timer();}
+document.addEventListener('visibilitychange',()=>document.hidden?onClockExit():resetClockOnReturn());
+window.addEventListener('focus',resetClockOnReturn);
+window.addEventListener('blur',onClockExit);
+window.addEventListener('pageshow',resetClockOnReturn);
+function renderStudy(){let i=state.step%3;$('dateLabel').textContent=date+'  ·  '+(state.studyMode==='free'?'TỰ CHỌN':'VÒNG '+(Math.floor(state.step/3)+1));$('modeTitle').textContent=names[i];$('modeDesc').textContent=descs[i];$('cycle').innerHTML=names.map((n,j)=>`<div class="step ${i===j?'current':''}"><span>0${j+1} · ${i===j?(state.days[date].choicePending?'CHỜ CHỌN':'HÔM NAY'):'CHU KỲ'}</span><strong>${n}</strong></div>`).join('');$('readControls').hidden=i!==0;const pending=state.days[date].choicePending===true;$('controls').hidden=pending||!!state.lesson;$('lesson').hidden=pending||!state.lesson;if(state.lesson&&!pending){try{if(!validLesson(state.lesson))throw Error('Bài học đã lưu không hợp lệ');renderLesson();}catch(e){running=false;$('controls').hidden=false;$('lesson').hidden=true;$('status').textContent='Không hiển thị được bài đã lưu: '+e.message;throw e;}ensureVocab(state.lesson)}timer()}
+function setView(v){timer();clockSample=null;view=v;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==v);document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('pageTitle').textContent={study:'Bài học hôm nay',library:'Kho ngữ pháp',history:'Điểm danh',vocabulary:'Sổ từ mới',settings:'Cài đặt AI'}[v];if(v==='history')renderHistory();if(v==='library')renderLibrary();if(v==='vocabulary')renderNotebook();timer()}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>setView(b.dataset.view));
 $('furigana').checked=state.furigana;document.body.classList.toggle('no-ruby',!state.furigana);$('furigana').onchange=()=>{state.furigana=$('furigana').checked;document.body.classList.toggle('no-ruby',!state.furigana);save()};
 $('reroll').onclick=()=>chooseFocus(true);
-function setLesson(l){if(state.days[date].choicePending)return;if(!validLesson(l))throw Error('AI chưa trả bài học đầy đủ. Văn bản nguồn vẫn được giữ.');const previous=state.lesson, previousStep=state.lessonStep, previousReveal=state.revealed; l.vocabId=nextVocabId();state.lesson=l;state.lessonStep=state.step;state.revealed=false;answers={};running=false;try{renderStudy();}catch(e){state.lesson=previous;state.lessonStep=previousStep;state.revealed=previousReveal;running=false;save();renderStudy();throw Error('Không hiển thị được bài: '+e.message);}running=true;save();timer();$('lesson').scrollIntoView({behavior:'smooth',block:'start'})}
+function setLesson(l){if(rollStudyDay()||state.days[date].choicePending)return;if(!validLesson(l))throw Error('AI chưa trả bài học đầy đủ. Văn bản nguồn vẫn được giữ.');const previous=state.lesson, previousStep=state.lessonStep, previousReveal=state.revealed,previousAnswers=answers,previousFeedback=state.feedback; l.vocabId=nextVocabId();state.lesson=l;state.lessonStep=state.step;state.revealed=false;answers={};state.feedback={};running=false;try{renderStudy();}catch(e){state.lesson=previous;state.lessonStep=previousStep;state.revealed=previousReveal;answers=previousAnswers;state.feedback=previousFeedback;running=false;save();renderStudy();throw Error('Không hiển thị được bài: '+e.message);}running=true;clockSample=null;save();timer();$('lesson').scrollIntoView({behavior:'smooth',block:'start'})}
 $('demo').onclick=()=>{let l=JSON.parse(JSON.stringify(DEMOS[mode()]));l.demo=true;setLesson(l)};
 // Keep the unfinished source independently from daily progress. Never store the API key here.
 
@@ -101,6 +154,8 @@ function restoreReadingDraft(){try{let d=JSON.parse(localStorage.getItem(DRAFT_K
 restoreReadingDraft();
 if(recoveredBroken)$('status').textContent='Đã phục hồi giao diện từ bài học lỗi. Nếu ô văn bản trống, hãy dán lại bài gốc. Các nhóm phân tích mới được lưu trên trình duyệt này.';
 $('sourceText').addEventListener('input',()=>saveReadingDraft($('sourceText').value));
+$('topic').value=state.studyTopics[mode()]||$('topic').value;
+$('topic').addEventListener('input',()=>{state.studyTopics[mode()]=$('topic').value;if(mode()==='read')saveReadingDraft($('sourceText').value);save();});
 
 // Reading-file input is separate from the grammar/vocabulary import.
 $('uploadReading').onclick=()=>{
@@ -131,8 +186,8 @@ $('readingFile').onchange=async()=>{
     finally{locked.forEach((x,i)=>x.disabled=before[i]);}
 };
 
-$('generate').onclick=async()=>{if(state.days[date].choicePending)return;let b=$('generate'),m=mode(),text=m==='read'?$('sourceText').value:'';if(!backendReady){$('status').textContent='Kho học trên trình duyệt chưa sẵn sàng. Hãy tải lại trang.';return;}if(m==='read'&&!text.trim()){$('status').textContent='Hãy dán bài văn hoặc tải file trước.';return}if(!hasAIConfig()){if(m==='read')saveReadingDraft(text);setView('settings');$('settingsStatus').textContent='Nhập API key và model trên trình duyệt này.';return}b.disabled=true;let locked=[$('sourceText'),$('uploadReading'),$('readingFile'),$('demo'),$('reroll'),$('topic')];let prev=locked.map(x=>x.disabled);locked.forEach(x=>x.disabled=true);let step=state.step, requestDate=date, request={mode:m,text,topic:$('topic').value,focus:[...focus],cycle:step,config:{...config}};if(m==='read')saveReadingDraft(text);$('status').textContent=m==='read'?'Đang kiểm tra phần đã lưu và phân tích câu còn thiếu…':'AI đang tạo bài và phân tích từng câu…';try{let l;while(true){l=await api('lesson',request);if(!l||typeof l!=='object')throw Error('Phản hồi server không hợp lệ.');if(l.pending!==true){if(!validLesson(l))throw Error('AI trả bài học rỗng hoặc chưa đầy đủ.');break;}if(!Number.isInteger(l.done)||!Number.isInteger(l.total)||l.done<0||l.done>=l.total)throw Error('Phản hồi tiến độ không hợp lệ.');$('status').textContent=`Đã lưu ${l.done}/${l.total} câu · Tiếp theo: câu ${l.next} · Nhóm tối đa ${l.batchSize} câu.`;if(l.stopped){$('status').textContent+= ' '+(l.error||'Tạm dừng.')+' Bấm Tiếp tục phân tích khi sẵn sàng.';b.textContent='Tiếp tục phân tích';return}if(date!==requestDate||state.step!==step||mode()!==m||state.days[date].choicePending){$('status').textContent='Đã lưu phần phân tích. Chu kỳ học đã thay đổi.';return}}if(date!==requestDate||state.step!==step||mode()!==m||state.days[date].choicePending)return;if(m==='read')l.source={kind:'Văn bản bạn cung cấp'};setLesson(l);if(m==='read'){b.textContent='Tạo bài với AI'}$('status').textContent=''}catch(e){$('status').textContent=e.message+(m==='read'?' · Các nhóm đã lưu được giữ lại. Bấm Tiếp tục phân tích.':'');if(m==='read')b.textContent='Tiếp tục phân tích'}finally{b.disabled=false;locked.forEach((x,i)=>x.disabled=prev[i])}};
-function mic(i){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){$('feedback'+i).textContent='Trình duyệt không hỗ trợ micro. Hãy nhập câu trả lời bằng bàn phím.';return}try{if(recognition)recognition.abort();recognition=new R();recognition.lang='ja-JP';recognition.interimResults=false;recognition.onresult=e=>{$('answer'+i).value=e.results[0][0].transcript;answers[i]=$('answer'+i).value;$('feedback'+i).textContent='Đã nhận dạng văn bản. Bạn có thể chỉnh lại trước khi gửi.'};recognition.onerror=e=>$('feedback'+i).textContent='Lỗi nhận dạng: '+e.error;recognition.onend=()=>{recognition=null};recognition.start();$('feedback'+i).textContent='Đang nghe…'}catch(e){$('feedback'+i).textContent=e.message}}
+$('generate').onclick=async()=>{if(rollStudyDay()||state.days[date].choicePending)return;let b=$('generate'),m=mode(),text=m==='read'?$('sourceText').value:'';if(!backendReady){$('status').textContent='Kho học trên trình duyệt chưa sẵn sàng. Hãy tải lại trang.';return;}if(m==='read'&&!text.trim()){$('status').textContent='Hãy dán bài văn hoặc tải file trước.';return}if(!hasAIConfig()){if(m==='read')saveReadingDraft(text);setView('settings');$('settingsStatus').textContent='Nhập API key và model trên trình duyệt này.';return}b.disabled=true;let locked=[$('sourceText'),$('uploadReading'),$('readingFile'),$('demo'),$('reroll'),$('topic')];let prev=locked.map(x=>x.disabled);locked.forEach(x=>x.disabled=true);let step=state.step, requestDate=date, request={mode:m,text,topic:$('topic').value,focus:[...focus],cycle:step,config:{...config}};if(m==='read')saveReadingDraft(text);$('status').textContent=m==='read'?'Đang kiểm tra phần đã lưu và phân tích câu còn thiếu…':'AI đang tạo bài và phân tích từng câu…';try{let l;while(true){l=await api('lesson',request);if(!l||typeof l!=='object')throw Error('Phản hồi server không hợp lệ.');if(l.pending!==true){if(!validLesson(l))throw Error('AI trả bài học rỗng hoặc chưa đầy đủ.');break;}if(!Number.isInteger(l.done)||!Number.isInteger(l.total)||l.done<0||l.done>=l.total)throw Error('Phản hồi tiến độ không hợp lệ.');$('status').textContent=`Đã lưu ${l.done}/${l.total} câu · Tiếp theo: câu ${l.next} · Nhóm tối đa ${l.batchSize} câu.`;if(l.stopped){$('status').textContent+= ' '+(l.error||'Tạm dừng.')+' Bấm Tiếp tục phân tích khi sẵn sàng.';b.textContent='Tiếp tục phân tích';return}if(today()!==requestDate||date!==requestDate||state.step!==step||mode()!==m||state.days[date].choicePending){$('status').textContent='Đã lưu phần phân tích. Chu kỳ học đã thay đổi.';return}}if(today()!==requestDate||date!==requestDate||state.step!==step||mode()!==m||state.days[date].choicePending)return;if(m==='read')l.source={kind:'Văn bản bạn cung cấp'};setLesson(l);if(m==='read'){b.textContent='Tạo bài với AI'}$('status').textContent=''}catch(e){$('status').textContent=e.message+(m==='read'?' · Các nhóm đã lưu được giữ lại. Bấm Tiếp tục phân tích.':'');if(m==='read')b.textContent='Tiếp tục phân tích'}finally{b.disabled=false;locked.forEach((x,i)=>x.disabled=prev[i])}};
+function mic(i){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){$('feedback'+i).textContent='Trình duyệt không hỗ trợ micro. Hãy nhập câu trả lời bằng bàn phím.';return}try{if(recognition)recognition.abort();recognition=new R();recognition.lang='ja-JP';recognition.interimResults=false;recognition.onresult=e=>{$('answer'+i).value=e.results[0][0].transcript;answers[i]=$('answer'+i).value;delete state.feedback[i];save();$('feedback'+i).textContent='Đã nhận dạng văn bản. Bạn có thể chỉnh lại trước khi gửi.'};recognition.onerror=e=>$('feedback'+i).textContent='Lỗi nhận dạng: '+e.error;recognition.onend=()=>{recognition=null};recognition.start();$('feedback'+i).textContent='Đang nghe…'}catch(e){$('feedback'+i).textContent=e.message}}
 const OJAD_URL='https://www.gavo.t.u-tokyo.ac.jp/ojad/phrasing/index';
 function ojadPayload(s){return encodeURIComponent(plain(s||'').replace(/\s+/g,' ').trim())}
 function ojadButtonHtml(s,label='⌒ OJAD'){let p=ojadPayload(s);return p&&jp(s)?`<button class="secondary mini ojadbtn" type="button" data-ojad="${p}">${safe(label)}</button>`:''}
@@ -144,15 +199,15 @@ if($('ojadStatus'))$('ojadStatus').textContent=showOjad?'Pitch accent chuẩn d�
 const sentenceRows=l.sentences.map((s,i)=>`<div class="sentence">${s.speaker?`<span class="speaker">${safe(s.speaker)}</span>`:''}<span class="jp" lang="ja">${ruby(s.ja)}</span><div class="sentence-tools">${showOjad?ojadButtonHtml(s.ja,'⌒ OJAD'):''}</div></div>`).join('');
 $('passage').innerHTML=l.mode==='translate'?'':`<div class="passage"><div class="row">${showOjad?ojadButtonHtml(l.sentences.map(s=>s.ja).join('\n'),'⌒ Mở OJAD cho toàn đoạn'):''}</div>${showOjad?'<p class="muted ojadnote">Bài nói hỗ trợ mở OJAD cho từng câu để kiểm tra pitch accent như trên trang gốc.</p>':''}${sentenceRows}</div>`;
 $('exercises').innerHTML=(l.exercises||[]).map((e,i)=>`<div class="ex"><span class="eyebrow">${i+1} / ${{'vi-ja':'VIỆT → NHẬT','ja-vi':'NHẬT → VIỆT','roleplay':'NHẬP VAI','comprehension':'ĐỌC HIỂU'}[e.direction]||'BÀI TẬP'}</span><div class="${jp(e.prompt)?'jp':''}">${ruby(e.prompt)}</div><div class="row compact">${jp(e.prompt)?ojadButtonHtml(e.prompt,'⌒ Accent câu này'):''}</div><textarea id="answer${i}" rows="2" placeholder="Nhập câu trả lời của bạn…">${safe(answers[i]||'')}</textarea><div class="row"><button class="secondary" type="button" data-check="${i}">AI nhận xét</button>${e.direction==='roleplay'||e.direction==='vi-ja'?`<button class="secondary" type="button" data-mic="${i}">🎙 Nói tiếng Nhật</button>`:''}</div><p class="muted" id="feedback${i}"></p><div class="solution" ${state.revealed?'':'hidden'}><div class="row compact"><strong>Đáp án mẫu</strong>${jp(e.answer)?ojadButtonHtml(e.answer,'⌒ Accent đáp án'):''}</div><div>${ruby(e.answer)}</div><p>${ruby(e.explanation)}</p></div></div>`).join('');
-(l.exercises||[]).forEach((e,i)=>{$('answer'+i).oninput=()=>answers[i]=$('answer'+i).value});document.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>mic(+b.dataset.mic));document.querySelectorAll('[data-check]').forEach(b=>b.onclick=async()=>{let i=+b.dataset.check,e=l.exercises[i],answer=$('answer'+i).value.trim();if(!answer){$('feedback'+i).textContent='Nhập câu trả lời trước.';return}if(!hasAIConfig()){$('feedback'+i).textContent='Cần cấu hình AI để nhận xét; bạn có thể xem đáp án mẫu.';return}b.disabled=true;$('feedback'+i).textContent='Đang nhận xét…';try{let r=await api('feedback',{question:e.prompt,answer,reference:e.answer,config});$('feedback'+i).textContent=(r.feedback||'')+'\n'+(r.corrected||'')}catch(e){$('feedback'+i).textContent=e.message}finally{b.disabled=false}});
+(l.exercises||[]).forEach((e,i)=>{$('answer'+i).oninput=()=>{answers[i]=$('answer'+i).value;delete state.feedback[i];$('feedback'+i).textContent='';save();};$('feedback'+i).textContent=state.feedback[i]||''});document.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>mic(+b.dataset.mic));document.querySelectorAll('[data-check]').forEach(b=>b.onclick=async()=>{let i=+b.dataset.check,e=l.exercises[i],answer=$('answer'+i).value.trim();if(!answer){$('feedback'+i).textContent='Nhập câu trả lời trước.';return}if(!hasAIConfig()){$('feedback'+i).textContent='Cần cấu hình AI để nhận xét; bạn có thể xem đáp án mẫu.';return}b.disabled=true;$('feedback'+i).textContent='Đang nhận xét…';try{let r=await api('feedback',{question:e.prompt,answer,reference:e.answer,config});if(state.lesson===l&&$('answer'+i)?.value.trim()===answer){state.feedback[i]=(r.feedback||'')+'\n'+(r.corrected||'');$('feedback'+i).textContent=state.feedback[i];save();}}catch(e){if(state.lesson===l&&$('feedback'+i))$('feedback'+i).textContent=e.message}finally{b.disabled=false}});
 $('details').innerHTML=l.sentences.map((s,i)=>`<article class="detail"><span class="eyebrow">CÂU ${i+1}${s.speaker?' · '+safe(s.speaker):''}</span><div class="jp">${ruby(s.ja)}</div><div class="row compact">${showOjad?ojadButtonHtml(s.ja,'⌒ OJAD câu này'):''}</div><p class="translation"><strong>Dịch:</strong> ${safe(s.vi)}</p>${(s.grammar||[]).map(g=>`<div class="gram"><strong>${safe(g.pattern)}</strong><p><b>Cấu trúc:</b> ${safe(g.structure)}</p><p><b>Ý nghĩa:</b> ${safe(g.meaning)}</p><p><b>Cách dùng trong câu:</b> ${safe(g.usage)}</p><div class="jp">${ruby(g.example)}</div><p>${safe(g.exampleVi)}</p><div class="source">${safe((()=>{let x=library.grammar.find(x=>x.id===g.source);return x?`${x.source} · trang ${x.page}`:g.source||'Bổ sung'})())}</div></div>`).join('')||'<p class="muted">Không có mẫu trọng tâm được nhận diện; đối chiếu bản dịch.</p>'}${(s.vocab||[]).length?`<p><b>Từ vựng:</b> ${(s.vocab||[]).map(v=>ruby(v.ja)+' — '+safe(v.vi)).join(' · ')}</p>`:''}</article>`).join('');$('analysis').hidden=!state.revealed;$('reveal').textContent=state.revealed?'Ẩn phần giải thích':'Xem dịch & giải thích từng câu';bindOjadButtons();}
-$('reveal').onclick=()=>{state.revealed=!state.revealed;save();$('analysis').hidden=!state.revealed;document.querySelectorAll('.solution').forEach(x=>x.hidden=!state.revealed);$('reveal').textContent=state.revealed?'Ẩn phần giải thích':'Xem dịch & giải thích từng câu';if(state.revealed)$('analysis').scrollIntoView({behavior:'smooth'})};$('pause').onclick=()=>{running=!running;timer()};$('newLesson').onclick=()=>{if(!confirm('Tạo bài khác cùng kỹ năng hôm nay? Thời gian đã học vẫn được giữ.'))return;running=false;state.lesson=null;state.revealed=false;answers={};save();chooseFocus();renderStudy()};
+$('reveal').onclick=()=>{state.revealed=!state.revealed;save();$('analysis').hidden=!state.revealed;document.querySelectorAll('.solution').forEach(x=>x.hidden=!state.revealed);$('reveal').textContent=state.revealed?'Ẩn phần giải thích':'Xem dịch & giải thích từng câu';if(state.revealed)$('analysis').scrollIntoView({behavior:'smooth'})};$('pause').onclick=()=>{if(rollStudyDay())return;timer();running=!running;clockSample=null;timer()};$('newLesson').onclick=()=>{if(rollStudyDay())return;timer();if(!confirm('Tạo bài khác cùng kỹ năng hôm nay? Thời gian đã học vẫn được giữ.'))return;running=false;clockSample=null;delete state.savedLessons[mode()];clearActive();save();chooseFocus();renderStudy()};
 function renderLibrary(){$('libraryCount').textContent=`${library.grammar.length} mục ngữ pháp · ${library.vocabCount} mục từ đã học`;$('sources').textContent='Tài liệu: '+[...library.sources,...library.imports].map(x=>`${x.name} (${x.pages} trang/phần)`).join(' · ');let q=$('search').value.toLowerCase();$('grammarList').innerHTML=library.grammar.filter(x=>[x.pattern,x.meaning,x.source].join(' ').toLowerCase().includes(q)).map(x=>`<details class="libraryitem"><summary>${safe(x.pattern)} — ${safe(x.meaning)}</summary><div class="source">${safe(x.source)} · ${x.page?'trang '+x.page:'mục nhập thêm'} · Đã gặp trong ${state.focusCounts[x.id]||0} bài đủ 5 phút</div><pre>${safe(x.context)}</pre></details>`).join('')}
 $('search').oninput=renderLibrary;$('importBtn').onclick=async()=>{let b=$('importBtn');let files=[...$('files').files];if(!files.length){$('importStatus').textContent='Chọn file trước.';return}b.disabled=true;let messages=[];for(let f of files){try{if(f.size>25000000)throw Error('File quá lớn');let data=await new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(f)});let r=await api('import',{name:f.name,kind:$('importKind').value,data});messages.push('✓ '+r.name+' · '+r.count+' phần')}catch(e){messages.push('✗ '+f.name+' · '+e.message)}$('importStatus').textContent=messages.join(' | ')}b.disabled=false;await loadLibrary()};
 $('addGrammar').onclick=async()=>{try{await api('grammar',{pattern:$('newPattern').value,meaning:$('newMeaning').value,context:$('newContext').value});['newPattern','newMeaning','newContext'].forEach(x=>$(x).value='');$('importStatus').textContent='Đã thêm mẫu.';await loadLibrary()}catch(e){$('importStatus').textContent=e.message}};
 function renderHistory(){let days=Object.entries(state.days).sort((a,b)=>b[0].localeCompare(a[0]));let complete=days.filter(([d,x])=>x.seconds>=300);let streak=0,d=parseDate(date);if(!state.days[date]?.complete)d.setDate(d.getDate()-1);while(state.days[today(d)]?.complete){streak++;d.setDate(d.getDate()-1)}$('metrics').innerHTML=[['Ngày hoàn thành',complete.length],['Chuỗi ngày liên tiếp',streak],['Phút đã học',Math.floor(days.reduce((s,[d,x])=>s+x.seconds,0)/60)]].map(([n,v])=>`<div class="metric"><span class="muted">${n}</span><strong>${v}</strong></div>`).join('');let now=parseDate(date),first=new Date(now.getFullYear(),now.getMonth(),1),n=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();$('calendar').innerHTML=['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<span class="muted day">${x}</span>`).join('')+'<span></span>'.repeat((first.getDay()+6)%7)+Array.from({length:n},(_,i)=>{let k=today(new Date(now.getFullYear(),now.getMonth(),i+1));return `<span class="day ${state.days[k]?.complete?'done':''} ${k===date?'today':''}">${i+1}</span>`}).join('');$('historyList').innerHTML=days.map(([d,x])=>`<div class="historyrow"><span>${safe(d)} · ${names[x.step%3]}</span><span>${fmt(x.seconds)} · ${x.complete?'✓ Đã học':'Chưa đủ'}</span></div>`).join('')}
 $('exportProgress').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='nihongo-progress.json';a.click();URL.revokeObjectURL(url)};
-$('restore').onchange=async()=>{try{let x=JSON.parse(await $('restore').files[0].text());if(!x.days||typeof x.days!=='object'||!Number.isInteger(x.step))throw Error('File không hợp lệ');if(!confirm('Thay thế tiến độ hiện tại?'))return;state=x;state.focusCounts??={};state.newVocab??={};state.ignoredVocab??={};state.vocabLessonSeq??=0;running=false;initDay();save();location.reload()}catch(e){alert(e.message)}};
+$('restore').onchange=async()=>{try{let x=JSON.parse(await $('restore').files[0].text());if(!x.days||typeof x.days!=='object'||!Number.isInteger(x.step))throw Error('File không hợp lệ');if(!confirm('Thay thế tiến độ hiện tại?'))return;state=upgradeState(x);answers=state.answers;running=false;clockSample=null;initDay();save();location.reload()}catch(e){alert(e.message)}};
 function hasAIConfig(){return !!(LocalEngine.MODEL_LIST.includes(config.model)&&config.key&&config.provider==='gemini');}
 function showFallback(){ $('fallbackBox').hidden=$('provider').value!=='gemini'; }
 function showConfig(){ $('provider').value=config.provider;$('model').value=config.model;$('key').value=config.key;$('autoFallback').checked=config.autoFallback;showFallback(); }
@@ -163,3 +218,5 @@ $('clearSettings').onclick=()=>{try{localStorage.removeItem(CONFIG_KEY);sessionS
 window.addEventListener('storage',e=>{if(e.key===CONFIG_KEY||e.key===null){try{config=parseConfig(localStorage.getItem(CONFIG_KEY));showConfig();$('settingsStatus').textContent='Cấu hình AI đã được cập nhật từ tab khác.';}catch(e){console.warn(e);}}});
 // Vocabulary module is loaded before startup; existing v0.1 progress key is preserved.
 
+
+window.addEventListener('pagehide',()=>{takeClockSample(true);clockSample=null;save();});

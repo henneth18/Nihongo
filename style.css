@@ -18,3 +18,5 @@ button.playing,button.playing:hover{background:#a53b38;color:white;border-color:
 
 /* Optional progression: only current and next skill are selectable. */
 .skill-choice{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.skill-choice>div:first-child{flex:1 1 260px}.skill-choice h3{margin:4px 0 6px}.skill-choice-actions{display:flex;gap:8px;flex-wrap:wrap}.skill-choice-actions button{flex:1 1 auto}.skill-choice-actions button[aria-pressed="true"]{border:1px solid var(--green)}
+
+.study-policy select{width:auto;max-width:100%;font-size:14px}.study-policy h3{margin:4px 0}.study-policy #freeToday,.study-policy #freeTomorrow{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.study-policy .skill-choice-actions{margin:8px 0}.study-policy .skill-choice-actions button{flex:1 1 80px}#storageNotice{color:#a33;padding:10px;border:1px solid var(--line);border-radius:8px;margin-bottom:12px}
