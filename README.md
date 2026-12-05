@@ -1,10 +1,10 @@
-# Nihongo Loop v1.2 — GitHub Pages
+# Nihongo Loop v1.2.2 — GitHub Pages
 
 Bản tĩnh cho mục đích tự học cá nhân, chuyển từ v0.9 Cloud (nền v0.6.11 PC). Không cần Render, Python, Node, server hay máy tính luôn bật. Không có chức năng NHK hoặc phát giọng đọc tự động. Nút Tạm dừng/Tiếp tục học chỉ điều khiển bộ đếm điểm danh, không phải Play/Stop âm thanh.
 
 ## 1. Publish website
 
-1. Giải nén `Nihongo_Loop_v1.0_GitHub.zip`.
+1. Giải nén `Nihongo_Loop_v1.2.2_GitHub.zip`.
 2. Mở https://github.com/new, tạo repository **nihongo-loop** (Public nếu dùng GitHub Free). Nên tạo repo mới, không chuyển repo Cloud có tài liệu cá nhân sang public.
 3. Chọn Add file → Upload files; upload các file đã giải nén (index.html, style.css, app.js, demo.js, vocab.js, prompts.js, engine.js, README.md). `index.html` phải ở thư mục gốc. Không upload cả file ZIP. Commit lên main.
 4. Settings → Pages → Build and deployment → Source: Deploy from a branch → main → / (root) → Save.
@@ -54,3 +54,18 @@ Trước khi cập nhật, vào Điểm danh → Xuất tiến độ JSON, và K
 - Cập nhật từ v1.1: sao lưu tiến độ và kho học, đóng các tab cũ, ghi đè file trong bản vá lên repository hiện tại, chờ GitHub Pages triển khai và mở lại cùng URL. Không xóa dữ liệu website.
 
 Kiểm thử v1.2: 58 phép kiểm tra logic đồng hồ và khôi phục dữ liệu với DOM, đồng hồ và localStorage mô phỏng, chạy thành công ở cả Asia/Bangkok và America/New_York. Chưa kiểm thử trực tiếp trên GitHub Pages hoặc thiết bị thực tế.
+
+## v1.2.1 — Ngữ pháp trọng tâm mỗi ngày
+- Chọn tối đa 5 mục từ kho ngữ pháp theo ngày địa phương của thiết bị. Ưu tiên không lặp nhóm gần nhất đã chọn, sau đó ưu tiên số lần đã gặp thấp; xáo trộn ngẫu nhiên các mục đồng hạng. Nếu kho đủ ít nhất 10 mục, nhóm mới không trùng nhóm ngày trước. Kho nhỏ hơn có thể phải dùng lại một số mục.
+- Lưu ID của nhóm trong `days[ngày].dailyFocus` trong tiến độ hiện có. Không đổi nhóm khi reload, đóng/mở trang, tạo bài khác hoặc đổi kỹ năng. Bỏ nút Đổi nhóm để giữ đúng quy tắc một nhóm/ngày. Nếu nhập kho mới, giữ các ID còn hợp lệ và chỉ bổ sung chỗ trống; kho rỗng chưa chọn gì.
+- Khi sang ngày mới, ứng dụng tự chọn nhóm mới thông qua cơ chế reset ngày v1.2, kể cả khi tab đang mở. Nhóm áp dụng cho yêu cầu tạo bài mới; không sửa bài đang học, không bỏ các checkpoint đọc, không tự gọi AI.
+- Cập nhật cùng URL từ v1.2: sao lưu tiến độ và kho học, đóng tab, ghi đè các file bản vá, commit rồi mở lại sau khi Pages triển khai. Giữ nguyên khóa lưu trữ, API, tài liệu và cơ chế điểm danh. Bản này chỉ sửa chọn ngữ pháp; chưa bao gồm tối ưu tốc độ AI hay thay đổi quy tắc đổi kỹ năng.
+- Kiểm thử: 88 phép kiểm tra logic chọn/lưu nhóm trên kho gốc 159 mục (gồm 30 ngày liên tiếp, reload, nhập bổ sung, kho nhỏ, giữ bài đang học). Kiểm tra cú pháp JS và ID giao diện. Chưa chạy trên GitHub Pages thực tế.
+
+
+## v1.2.2 — Phát âm riêng cho từ vựng
+- Nút loa cạnh từ trong thẻ từ mới của bài học và Sổ từ mới (kể cả các từ đã bỏ qua). Nhấn để nghe từ, nhấn lại để dừng; mỗi lần chỉ một từ. Không đọc câu gốc, nghĩa tiếng Việt, đoạn văn, hội thoại, bài dịch hoặc mẫu ngữ pháp. Không tự phát.
+- Sử dụng Web Speech API của trình duyệt, ưu tiên giọng Nhật cục bộ khi có. Đọc theo kana đã lưu nếu hợp lệ; nếu chưa có cách đọc, dùng dạng viết của từ (có thể đọc sai Kanji đa âm). Không gọi Gemini, không thêm API key hoặc lượt sử dụng Gemini. Chất lượng, pitch accent, khả năng hoạt động offline và giọng có sẵn tùy trình duyệt/thiết bị; một số giọng có thể dùng dịch vụ trực tuyến của trình duyệt.
+- Nếu không có giọng Nhật, ứng dụng báo lỗi. Thêm giọng Japanese (ja-JP) trên thiết bị hoặc thử trình duyệt khác.
+- Bản vá từ v1.2.1: upload 6 file ở thư mục gốc repository hiện tại. Giữ URL và dữ liệu trình duyệt; không đổi localStorage, IndexedDB hoặc cấu trúc kho học. Không thay đổi luật học, đồng hồ, ngữ pháp trọng tâm hoặc tạo bài AI.
+- Kiểm thử v1.2.2: 42 phép kiểm tra logic phát âm với Web Speech API mô phỏng; kiểm tra cú pháp JavaScript. Chưa kiểm tra âm thanh thực tế trên thiết bị.
