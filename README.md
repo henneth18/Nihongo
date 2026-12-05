@@ -1,10 +1,10 @@
-# Nihongo Loop v1.2.4 — GitHub Pages
+# Nihongo Loop v1.2.5 — GitHub Pages
 
 Bản tĩnh cho mục đích tự học cá nhân, chuyển từ v0.9 Cloud (nền v0.6.11 PC). Không cần Render, Python, Node, server hay máy tính luôn bật. Có tích hợp NHK cho Luyện đọc. Voice chỉ dành cho từ vựng, không phát giọng đọc bài văn/hội thoại/câu dịch. Nút Tạm dừng/Tiếp tục học chỉ điều khiển bộ đếm điểm danh, không phải Play/Stop âm thanh.
 
 ## 1. Publish website
 
-1. Giải nén `Nihongo_Loop_v1.2.4_GitHub.zip`.
+1. Giải nén `Nihongo_Loop_v1.2.5_GitHub.zip`.
 2. Mở https://github.com/new, tạo repository **nihongo-loop** (Public nếu dùng GitHub Free). Nên tạo repo mới, không chuyển repo Cloud có tài liệu cá nhân sang public.
 3. Chọn Add file → Upload files; upload các file đã giải nén (index.html, style.css, app.js, demo.js, vocab.js, prompts.js, engine.js, nhk.js, README.md). `index.html` phải ở thư mục gốc. Không upload cả file ZIP. Commit lên main.
 4. Settings → Pages → Build and deployment → Source: Deploy from a branch → main → / (root) → Save.
@@ -98,3 +98,17 @@ Nếu RSS không đọc trực tiếp được trên trình duyệt, có thể d
 5. Workflow chỉ xuất 8 file web và nhk-index.json, không xuất tài liệu cá nhân. Không yêu cầu secrets bổ sung. Nếu repo dùng branch khác main, chỉnh branches trong YAML và chạy trên branch mặc định phù hợp. Nếu không muốn dùng Actions nữa, disable workflow rồi đổi Pages về Deploy from a branch → main / (root).
 
 Giới hạn: GitHub Pages không có backend/Playwright như PC. Không cam kết tự tải toàn văn NHK; không vượt qua xác nhận, hạn chế truy cập hoặc CORS. Chỉ sử dụng nội dung người dùng được quyền truy cập cho học cá nhân. Không gửi API key cho NHK hoặc GitHub Actions.
+
+
+## v1.2.5 — Dấu trang Copy NHK (Bookmarklet)
+
+Bản vá từ v1.2.4 gồm 5 file: app.js, nhk.js, index.html, style.css, README.md. Giữ nguyên .github/workflows/nhk-pages.yml và tools/build_nhk_index.py đã cài; workflow hiện tại đã copy đủ các file web. Không đổi nguồn Pages hoặc URL. Không đổi API, prompt, engine, Voice từ vựng, timer hay các khóa lưu trữ. Sao lưu tiến độ và kho học trước khi cập nhật; ghi đè file trùng tên, commit main, kiểm tra Actions deploy thành công rồi Ctrl+F5.
+
+**Cài một lần trong Chrome/Edge:**
+1. Mở Luyện đọc → phần NHK → Cài dấu trang Copy NHK. Bấm Sao chép mã dấu trang. Nếu clipboard bị chặn, chọn mã trong ô rồi Ctrl+C.
+2. Bấm Ctrl+D tạo dấu trang bất kỳ, đặt tên Copy NHK. Mở trình quản lý dấu trang (Chrome Ctrl+Shift+O; Edge Ctrl+Shift+O), tìm Copy NHK → Edit/Chỉnh sửa. Thay toàn bộ trường URL bằng mã `javascript:...` vừa sao chép, lưu. Có thể bật thanh dấu trang Ctrl+Shift+B trên Chrome/Edge. Không dán mã vào thanh địa chỉ của NHK; dùng trường URL của dấu trang.
+3. Chọn NHK · Tin ngẫu nhiên hoặc nhập link NHK; nếu tải trực tiếp thất bại, bấm Mở bài gốc. Hoàn tất xác nhận NHK ONE trên chính NHK nếu cần.
+4. Khi bài báo hiển thị, bấm dấu trang Copy NHK. Nó đọc phần thân bài nhìn thấy được, bỏ ruby rt/rp, menu và các phần phụ được nhận diện. Nếu không tìm được thân bài, bôi đen đoạn muốn học rồi bấm lại. Không tự lấy nội dung bị khóa hoặc gọi mạng. Nếu clipboard không được cấp phép, sao chép dữ liệu trong hộp thoại hiện ra.
+5. Quay về Nihongo Loop → Nhập bài đã copy NHK, hoặc Ctrl+V vào ô Văn bản tiếng Nhật. App kiểm tra định dạng, tự điền nội dung, link và tiêu đề; nếu đang có bản nháp khác sẽ hỏi trước khi thay thế. Bài đang học không bị thay thế. Kiểm tra văn bản với bài gốc rồi Tạo bài với AI. Bản nháp và nguồn được lưu như v1.2.4.
+
+Không chạy bookmarklet trên trang khác NHK; không cần extension, server, proxy, key hay gửi dữ liệu ra ngoài. Chỉ dùng cho bài được phép đọc và học cá nhân. Chất lượng trích xuất phụ thuộc cấu trúc trang NHK, có thể cần chọn đoạn bằng tay. Không đảm bảo lấy toàn văn nếu NHK chỉ hiển thị một phần, và không vượt qua xác nhận hoặc giới hạn truy cập. Trên điện thoại tùy trình duyệt hỗ trợ javascript: bookmark; nếu không chạy, vẫn dùng cách sao chép/dán thủ công + Gắn nguồn. Clipboard API tùy quyền trình duyệt; nếu nút nhập không hoạt động, dán vào ô văn bản. Giới hạn mỗi bài 15.000 ký tự; chọn một phần nếu dài hơn. Không thêm Voice cho bài đọc.
