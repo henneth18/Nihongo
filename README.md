@@ -1,12 +1,12 @@
-# Nihongo Loop v1.2.4 — GitHub Pages
+# Nihongo Loop v1.2.8 — GitHub Pages
 
-Bản tĩnh cho mục đích tự học cá nhân, chuyển từ v0.9 Cloud (nền v0.6.11 PC). Không cần Render, Python, Node, server hay máy tính luôn bật. Có tích hợp NHK cho Luyện đọc. Voice chỉ dành cho từ vựng, không phát giọng đọc bài văn/hội thoại/câu dịch. Nút Tạm dừng/Tiếp tục học chỉ điều khiển bộ đếm điểm danh, không phải Play/Stop âm thanh.
+Bản tĩnh cho mục đích tự học cá nhân, chuyển từ v0.9 Cloud (nền v0.6.11 PC). Không cần Render, Python, Node, server hay máy tính luôn bật. Nguồn tin Luyện đọc: FNN Prime Online và TBS NEWS DIG. Voice chỉ dành cho từ vựng, không phát giọng đọc bài văn/hội thoại/câu dịch. Nút Tạm dừng/Tiếp tục học chỉ điều khiển bộ đếm điểm danh, không phải Play/Stop âm thanh.
 
 ## 1. Publish website
 
-1. Giải nén `Nihongo_Loop_v1.2.4_GitHub.zip`.
+1. Giải nén `Nihongo_Loop_v1.2.8_GitHub.zip`.
 2. Mở https://github.com/new, tạo repository **nihongo-loop** (Public nếu dùng GitHub Free). Nên tạo repo mới, không chuyển repo Cloud có tài liệu cá nhân sang public.
-3. Chọn Add file → Upload files; upload các file đã giải nén (index.html, style.css, app.js, demo.js, vocab.js, prompts.js, engine.js, nhk.js, README.md). `index.html` phải ở thư mục gốc. Không upload cả file ZIP. Commit lên main.
+3. Chọn Add file → Upload files; upload các file đã giải nén (index.html, style.css, app.js, demo.js, vocab.js, prompts.js, engine.js, news.js, theme.js, README.md). `index.html` phải ở thư mục gốc. Không upload cả file ZIP. Commit lên main.
 4. Settings → Pages → Build and deployment → Source: Deploy from a branch → main → / (root) → Save.
 5. Khi deployment hoàn thành, vào Settings → Pages → Visit site. URL dự kiến `https://TEN_GITHUB.github.io/nihongo-loop/`. Truy cập bằng HTTPS; có thể mở từ PC và điện thoại. Không cần chạy bất cứ phần mềm nào tại nhà.
 
@@ -80,22 +80,21 @@ Kiểm thử v1.2: 58 phép kiểm tra logic đồng hồ và khôi phục dữ 
 - Cập nhật từ v1.2.2: sao lưu tiến độ và kho học, đóng các tab cũ, giải nén bản vá gồm index.html, engine.js, app.js, prompts.js, README.md vào repository hiện tại, commit và Ctrl+F5. Không đổi đường dẫn hay khóa lưu trữ.
 - Kiểm thử: 39 phép kiểm tra mô phỏng engine, gồm 21 câu, nhóm sửa riêng, cache, bảo toàn câu gốc và lỗi mạng.
 
-## v1.2.4 — NHK trong Luyện đọc
+## v1.2.7 — FNN và TBS NEWS DIG thay thế NHK
 
-- Bấm **NHK · Tin ngẫu nhiên** để thử lấy một tin từ RSS chính thức, rồi thử tải thân bài. Hoặc dán URL bài cụ thể và bấm **Lấy nội dung**. Các yêu cầu NHK không dùng API key, cookie đăng nhập hay proxy. Không tự dùng tóm tắt RSS thay cho toàn văn.
-- Nếu NHK từ chối CORS, cần xác nhận NHK ONE, hoặc HTML không có thân bài rõ ràng: bấm **Mở bài gốc**, tự đọc/xác nhận trên NHK nếu cần, sao chép phần nội dung bài viết, dán vào ô văn bản và bấm **Gắn nguồn cho văn bản đã dán**. Sau đó bấm **Tạo bài với AI** như trước. Nếu danh sách RSS không tải được, dùng link NHK NEWS WEB hoặc やさしい日本語 để chọn tin thủ công.
-- Nếu clipboard chứa HTML ruby, khi đang nhập URL NHK, app bỏ các phần rt/rp (cách đọc nhúng), giữ chữ gốc; văn bản thuần không bị tự suy đoán và xóa kana. Hãy kiểm tra toàn văn trước khi tạo bài. Đường dẫn NHK đã gắn được lưu theo bản nháp và bài học. Nếu sửa/dán lại nội dung, bấm Gắn nguồn lại. Không đọc voice cho bài, chỉ nút loa từ vựng cũ.
-- Cập nhật từ v1.2.3: giải nén bản vá, ghi đè app.js, index.html, style.css, README.md và thêm nhk.js. Giữ URL Pages, trình duyệt và dữ liệu website. Không thay đổi engine, prompts, vocab, khóa lưu trữ, timer hoặc kích thước nhóm AI.
+- Dựa trực tiếp trên v1.2.6 GitHub. Tại Luyện đọc, chọn **FNN Prime Online** hoặc **TBS NEWS DIG** rồi bấm **Tin ngẫu nhiên**. App chỉ chọn từ nguồn đã chọn; tránh lặp bài ngay trước của nguồn đó nếu còn lựa chọn khác. Nguồn và link vừa chọn được lưu riêng trên trình duyệt. Dán URL bài FNN/TBS cụ thể để tự nhận diện nguồn và bấm **Lấy nội dung**. Có thể mở bài gốc và dán thủ công, sau đó gắn nguồn.
+- Thử lấy RSS/trang danh sách công khai của nguồn, sau đó dùng Gemini URL Context nếu bị CORS hoặc không lấy được. FNN thử RSS và trang bài viết; TBS thử trang danh sách bài viết và trang chủ, không phụ thuộc RSS chưa xác minh. Chỉ nhận URL bài đúng tên miền, đúng đường dẫn; không nhận URL trang chủ như bài báo. Gemini URL Context chỉ chấp nhận metadata truy xuất thành công đúng URL và kết quả hợp lệ. Không tự suy diễn nội dung thiếu. Tính năng phụ thuộc quyền truy cập công khai, quota và model, không đảm bảo lấy toàn văn; nội dung AI trích xuất cần đối chiếu. Bài nhiều trang, bài bị hạn chế hoặc chỉ có tóm tắt có thể cần dán toàn văn thủ công. Không vượt tường phí hoặc đăng nhập. Không có proxy, Render, Cloudflare, Bookmarklet hay workflow riêng.
+- API key chỉ gửi HTTPS tới Google. URL Context sử dụng model đang lưu nếu có hỗ trợ; nếu không và đã bật tự chuyển model, dùng model tương thích trong danh sách hiện có. Không thay đổi cơ chế tạo bài hoặc cài đặt model. Không tự thử liên tiếp khi 429/503. Lưu danh sách riêng từng nguồn 30 phút, nội dung 6 giờ, tối đa 12 mục cache; cache không chứa API key. Không sử dụng cache NHK cũ cho tin mới.
+- Giữ nguyên văn bản nháp nếu tải thất bại hoặc người dùng không đồng ý thay. Giữ nguồn của bài học NHK cũ trong lịch sử nhưng không hỗ trợ tải NHK mới. Giữ chế độ sáng/tối, Furigana, Voice từ vựng (không Voice bài đọc), thời gian và luật học của v1.2.6, kho học, tiến độ, khóa lưu trữ và checkpoint. Không thay đổi bản PC, tốc độ hay chia nhóm AI.
+- Cập nhật: xuất tiến độ và kho học JSON để dự phòng, đóng tab cũ, upload 6 file bản vá vào gốc repo hiện tại (app.js, engine.js, index.html, news.js, style.css, README.md). `news.js` thay `nhk.js`; xóa file nhk.js cũ nếu còn. Nếu trước đây đã tạo workflow NHK riêng, tắt/xóa workflow đó và sử dụng Settings → Pages → Deploy from a branch → main / (root). Giữ nguyên URL, trình duyệt và dữ liệu website. Commit và Ctrl+F5 sau khi triển khai.
+- Chưa xác nhận gọi Gemini hoặc tải toàn văn FNN/TBS trực tiếp trên GitHub Pages thật. Nếu cả tải trực tiếp và URL Context không hoạt động, mở bài gốc và dán; không ghi đè nháp khi lỗi. Kiểm tra quyền sử dụng nội dung nguồn trước khi sao chép; không đăng lại bài báo lên repository.
 
-## v1.2.6 — Gemini URL Context và giao diện sáng/tối
+Tài liệu URL Context: https://ai.google.dev/gemini-api/docs/generate-content/url-context
 
-Bản này dựa trực tiếp trên v1.2.4 GitHub thường, không dùng bản Actions hoặc Bookmarklet v1.2.5.
+Kiểm thử v1.2.7: 18 kiểm tra logic nguồn tin (Chromium, mạng/API mô phỏng), 10 kiểm tra giao diện tách riêng (nguồn, URL, bản nháp cũ, key và sáng/tối), kiểm tra cú pháp JS và ZIP. Kiểm thử điều hướng đầy đủ bị môi trường chặn; chưa triển khai hoặc gọi FNN/TBS/Gemini thật.
 
-- Bấm NHK · Tin ngẫu nhiên: thử RSS trực tiếp, nếu bị chặn thì dùng Gemini URL Context truy xuất trang RSS/trang tin NHK công khai, trích các link bài. Link do AI trả về chưa được xác minh độc lập; phải truy xuất bài riêng trước khi nhập. Có thể dán link bài NHK và bấm Lấy nội dung để bỏ qua bước lấy danh sách.
-- Với mỗi bài: thử đọc trực tiếp, nếu không được thì gọi Gemini native generateContent với `url_context`. Chỉ chấp nhận phản hồi hoàn thành và metadata SUCCESS khớp URL yêu cầu; kiểm tra định dạng, độ dài và trạng thái đầy đủ do model báo. Metadata chỉ chứng minh truy xuất URL thành công, không chứng minh văn bản đúng hoặc đầy đủ. Luôn kiểm tra bài gốc trước khi học. Không vượt xác nhận NHK ONE, tường phí hay hạn chế truy cập. Nếu không lấy được, vẫn cho mở bài gốc và dán thủ công; không ghi đè nháp khi thất bại.
-- Dùng API key Gemini đã lưu. Model URL Context: 3.6 Flash, 3.5 Flash-Lite, 3.1 Flash-Lite. Nếu model đang lưu không nằm trong danh sách đã xác nhận, dùng 3.6 Flash khi bật tự chuyển model; nếu tắt, báo chọn model phù hợp. Không thay đổi model cài đặt hay cơ chế fallback của bài học. Nếu 429/503, báo lỗi và không tự gọi thêm URL Context. URL Context dùng token/quota; không bảo đảm miễn phí nếu dự án bật billing. Không dùng Google Search hoặc proxy. Key chỉ gửi HTTPS tới Google như trước.
-- Cache danh sách 30 phút, nội dung 6 giờ, tối đa 12 mục trong localStorage, không chứa API key. Không dùng nhk-index.json hoặc phụ thuộc GitHub Actions.
-- Nút Chế độ tối/sáng cạnh Furigana. Mặc định sáng, lưu lựa chọn riêng trên từng trình duyệt; áp dụng tất cả các trang, không reset tiến độ, bài học, tài liệu, API. Không thay đổi voice từ vựng, không có voice bài đọc; không thay đổi tốc độ/phân nhóm AI, kho học hoặc quy tắc học của v1.2.4.
-- Cập nhật: xuất tiến độ và kho học để dự phòng, đóng tab cũ, upload 7 file bản vá vào gốc repository cũ, commit, mở cùng URL và Ctrl+F5. Nếu đã dùng workflow NHK cũ: tắt workflow riêng Deploy Nihongo Loop with NHK link index (hoặc xóa `.github/workflows/nhk-pages.yml`), vào Settings → Pages → Source: Deploy from a branch → main / (root) → Save. Có thể xóa `tools/build_nhk_index.py` cũ. Không xóa repository hoặc dữ liệu website. GitHub vẫn có thể hiển thị workflow triển khai Pages tự động của chính GitHub; không cần tự cài workflow riêng.
+## v1.2.8 — Gọn giao diện nguồn tin
 
-Tài liệu: https://ai.google.dev/gemini-api/docs/generate-content/url-context và https://ai.google.dev/gemini-api/docs/pricing. Chưa xác nhận truy xuất NHK thật qua Gemini; tính năng phụ thuộc khả năng truy cập và model/quota tài khoản.
+- Chỉ hiển thị link trang chủ của nguồn đang chọn (FNN hoặc TBS); tự đổi link khi chọn nguồn, khôi phục lựa chọn hoặc dán URL của nguồn khác.
+- Rút gọn nhãn thành **Link bài báo**, bỏ nút gắn nguồn thủ công và dòng hướng dẫn mặc định. Các thông báo đang tải, lỗi và cảnh báo đối chiếu nội dung vẫn hiển thị khi cần. Nguồn bài tải thành công vẫn tự lưu; văn bản dán thủ công không còn nút gắn nguồn.
+- Cập nhật từ v1.2.7: ghi đè 5 file trong bản vá, commit và Ctrl+F5. Không thay đổi cơ chế lấy tin, AI, khóa lưu trữ hay dữ liệu bài cũ.
