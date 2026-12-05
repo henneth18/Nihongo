@@ -24,8 +24,9 @@ const News = (()=>{
  // Fixed, public endpoint; no browser-side secret. Remove only the obsolete news settings.
  const WORKER_URL='https://nihongo-nhk.hnth1803.workers.dev';
  try { const oldKey='nihongo-pages-v1:'+location.pathname.replace(/index\.html$/,'').replace(/\/$/,'')+':news-worker-v1'; localStorage.removeItem(oldKey); } catch {}
- async function workerFetch(path,query={},onStatus=()=>{},fetcher=fetch,timeout=25000){const url=new URL(path,WORKER_URL);for(const [k,v] of Object.entries(query))url.searchParams.set(k,v);const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeout);try{const res=await fetcher(url.href,{method:'GET',signal:ctl.signal,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});let j;try{j=await res.json();}catch{throw Error('Máy chủ nguồn tin không trả JSON.');}if(j.version!=='1.2.15')throw Error('Máy chủ nguồn tin chưa cập nhật v1.2.15.');if(res.status===429||res.status===503)throw Error(j.error||'Máy chủ nguồn tin đang bận. Thử lại sau.');if(!res.ok||j.ok!==true)throw Error(j.error||'Worker HTTP '+res.status);return j;}catch(e){if(ctl.signal.aborted)throw Error('Worker quá thời gian chờ. Thử lại sau.');if(e instanceof TypeError)throw Error('Không kết nối được nguồn tin. Vui lòng thử lại sau hoặc liên hệ quản trị viên.');throw e;}finally{clearTimeout(timer);}}
+ async function workerFetch(path,query={},onStatus=()=>{},fetcher=fetch,timeout=25000){const url=new URL(path,WORKER_URL);for(const [k,v] of Object.entries(query))url.searchParams.set(k,v);const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),timeout);try{const res=await fetcher(url.href,{method:'GET',signal:ctl.signal,credentials:'omit',redirect:'error',cache:'no-store',referrerPolicy:'no-referrer'});let j;try{j=await res.json();}catch{throw Error('Máy chủ nguồn tin không trả JSON.');}if(j.version!=='1.2.15')throw Error('Máy chủ nguồn tin chưa cập nhật v1.2.15.');if(res.status===429||res.status===503)throw Error(j.error||'Máy chủ nguồn tin đang bận. Thử lại sau.');if(!res.ok||j.ok!==true){const error=Error(j.error||'Worker HTTP '+res.status);if(res.status===502&&/^Nguồn trả HTTP (?:404|410);/.test(error.message))error.articleRejected=true;throw error;}return j;}catch(e){if(ctl.signal.aborted)throw Error('Worker quá thời gian chờ. Thử lại sau.');if(e instanceof TypeError)throw Error('Không kết nối được nguồn tin. Vui lòng thử lại sau hoặc liên hệ quản trị viên.');throw e;}finally{clearTimeout(timer);}}
  const health=()=>workerFetch('/health');
+ function rejected(message){const e=Error(message);e.articleRejected=true;return e;}
  async function fetchPage(address,onStatus){const j=await workerFetch('/fetch',{url:address},onStatus);if(typeof j.html!=='string'||typeof j.url!=='string'||j.html.length>3500000)throw Error('Dữ liệu HTML từ Worker không hợp lệ.');return {text:j.html,url:j.url};}
  async function list(source,_cfg,onStatus=()=>{}){const s=SOURCES[source];if(!s)throw Error('Nguồn tin không hợp lệ.');const key='list:'+source,cached=cacheRead(key,30*60000);if(cached&&rows(cached.items,source).length)return {...cached,cached:true};let error='';for(const address of s.pages){try{onStatus('Cloudflare · Đang lấy danh sách '+s.name+'…');const r=await fetchPage(address,onStatus);if(sourceFor(r.url)!==source)throw Error('Nguồn tin chuyển hướng ngoài phạm vi.');const items=parseList(r.text,r.url,source);if(items.length){const result={items,method:'worker'};cacheWrite(key,result);return result;}}catch(e){error=e.message;if(/cấu hình|khóa|CORS|phiên bản|HTTP 401|HTTP 403|giới hạn tần suất|đang bận|chưa cập nhật|Không kết nối/i.test(error))break;}}throw Error(error||'Không tìm thấy danh sách tin hợp lệ.');}
  const NOISE='rt,rp,script,style,noscript,nav,header,footer,aside,button,form,figure,figcaption,iframe,video,audio,svg,template,[hidden],[aria-hidden="true"],[role="navigation"],[role="complementary"],[class*="related" i],[class*="recommend" i],[class*="breadcrumb" i],[class*="ranking" i],[class*="share-button" i],[class*="pagination" i],[class*="pager" i],[class*="paging" i],[class*="carousel" i],[class*="gallery" i],[class*="slider" i],[style*="display:none" i],[style*="display: none" i]';
@@ -137,6 +138,27 @@ const News = (()=>{
   }
   fail(selected);
  }
+ // Description equality alone is not proof of a teaser. FNN may expose an entire
+ // short article in metadata. Only trust visible body markup with corroborating evidence.
+ function fnnSummarySupported(d,body,root,address,c,number){
+  const headline=d.querySelector('h1'),scope=headline?.closest('article,[itemtype*="NewsArticle" i],[itemtype*="schema.org/Article" i]');
+  const explicit=body.matches('[itemprop="articleBody"]')&&!body.closest(UNRELATED);
+  const paragraphs=[...root.querySelectorAll('p')].filter(p=>!p.closest(NOISE)&&compact(nodeText(p)).length>=10&&/[。！？]/.test(nodeText(p)));
+  if(!explicit||!paragraphs.length)return false;
+  // Verified page links are handled by the full article loader; no text is invented.
+  if([...body.querySelectorAll('a[href]'),...[...d.querySelectorAll(PAGER)].flatMap(el=>[...el.querySelectorAll('a[href]')]),...d.querySelectorAll('link[rel="next"][href]')].some(a=>!a.closest(UNRELATED)&&forwardPage(a,address,articleLink(address),number)))return true;
+  if(scope&&scope.contains(body)&&paragraphs.length>=2)return true;
+  // Corroborate the visible body against articleBody metadata only when it identifies
+  // this exact source article. Metadata is never used as the imported text.
+  let match=false;const base=articleLink(address);
+  function visit(x){if(!x||typeof x!=='object')return;if(Array.isArray(x)){x.forEach(visit);return;}const types=Array.isArray(x['@type'])?x['@type']:[x['@type']];
+   if(types.some(t=>typeof t==='string'&&/(?:^|\/)(?:NewsArticle|Article|ReportageNewsArticle)$/.test(t))&&typeof x.articleBody==='string'&&compact(x.articleBody)===c){
+    const ids=[x.url,x['@id'],typeof x.mainEntityOfPage==='string'?x.mainEntityOfPage:x.mainEntityOfPage?.['@id']];
+    if(ids.some(v=>{try{return typeof v==='string'&&articleLink(new URL(v,address).href)===base;}catch{return false;}}))match=true;
+   }Object.values(x).forEach(visit);
+  }
+  d.querySelectorAll('script[type="application/ld+json"]').forEach(e=>{try{visit(JSON.parse(e.textContent));}catch{}});return match;
+ }
  function extractPage(raw,address){const d=parseInertHTML(raw),base=articleLink(address),number=pageNumber(address);if(!base)throw Error('URL bài không hợp lệ.');if(restricted(d))throw Error('Nguồn giới hạn truy cập. Không lấy nội dung.');const title=clean(d.querySelector('h1')?.textContent||d.querySelector('meta[property="og:title"]')?.content||'');if(!title)throw Error('Không tìm được tiêu đề bài.');const canonical=d.querySelector('link[rel="canonical"]')?.getAttribute('href');if(canonical&&articleLink(new URL(canonical,address).href)!==base)throw Error('Canonical không khớp bài đang lấy.');
   if(sourceFor(address)==='fnn')pruneFnnExtras(d,address,base);
   // Identify the article body before interpreting navigation. Unrelated news links
@@ -182,11 +204,28 @@ const News = (()=>{
   const lines=nodeText(root).split('\n').filter(Boolean);const text=lines.join('\n\n'),c=compact(text);if(!/[\u3040-\u30ff\u3400-\u9fff]/.test(c)||c.length<25||!/[。！？]/.test(c))throw Error('Trang '+number+': thân bài trống hoặc quá ngắn để xác nhận.');
   if(/(?:…|\.\.\.)$/.test(c))throw Error('Trang '+number+': thân bài kết thúc bằng dấu ba chấm, chưa xác nhận được nội dung đầy đủ (đã phát hiện '+Math.max(...pages)+' trang).');
   if(/会員登録して続きを読む|ログインして続きを読む|この記事は有料|購読して続きを読む/.test(text)||lines.some(x=>/^(?:続きを読む|続き(?:を読む)?)(?:[\s　›»＞>]*|[。！!]?)$/.test(x)))throw Error('Trang '+number+': phát hiện lời nhắc đọc tiếp chưa xác minh được hoặc giới hạn truy cập.');
-  const summary=compact(d.querySelector('meta[name="description"]')?.content||d.querySelector('meta[property="og:description"]')?.content||'');if(summary&&summary===c)throw Error('Nội dung trùng phần mô tả tóm tắt; chưa xác nhận được thân bài.');
+  const summary=compact(d.querySelector('meta[name="description"]')?.content||d.querySelector('meta[property="og:description"]')?.content||'');if(summary&&summary===c&&!(sourceFor(address)==='fnn'&&fnnSummarySupported(d,body,root,address,c,number)))throw Error('Nội dung trùng phần mô tả tóm tắt; chưa xác nhận được thân bài.');
   return {title,text,paragraphs:lines.length,pages:[...pages],selector};}
- async function article(address,_cfg,onStatus=()=>{},loader=fetchPage){const base=articleLink(address),source=sourceFor(base);if(!base)throw Error('Chỉ hỗ trợ bài FNN/TBS hợp lệ.');const found=new Set([1]),done=new Map();let title='';for(let n=1;n<=Math.max(...found);n++){if(Math.max(...found)>MAX_PAGES)throw Error('Bài vượt '+MAX_PAGES+' trang; hãy nhập thủ công. Không tự cắt nội dung.');onStatus('Cloudflare · Đang tải trang '+n+' / '+Math.max(...found)+' (số trang đã phát hiện)…');const r=await loader(articlePage(base,n),onStatus);if(articleLink(r.url)!==base||pageNumber(r.url)!==n||(source==='tbs'&&n===1&&!isDisplayFirst(new URL(r.url))))throw Error('Trang '+n+' chuyển hướng hoặc không khớp bài gốc.');const a=extractPage(r.text,r.url);if(!title)title=a.title;else if(compact(a.title)!==compact(title))throw Error('Tiêu đề trang '+n+' không khớp trang đầu.');if([...done.values()].some(x=>compact(x.text)===compact(a.text)))throw Error('Trang '+n+' bị trùng toàn bộ nội dung; chưa xác nhận đủ bài.');const prev=done.get(n-1);if(prev){const tail=prev.text.split('\n\n').at(-1),head=a.text.split('\n\n')[0];if(compact(tail).length>=20&&compact(tail)===compact(head))throw Error('Trang '+n+' lặp đoạn cuối trang trước; cần đối chiếu bài gốc.');}for(const x of a.pages)found.add(x);done.set(n,a);}
-  const text=[...done.values()].map(x=>x.text).join('\n\n');if(text.length>MAX_TEXT)throw Error('Toàn bài vượt 15.000 ký tự. Không cắt tự động; hãy chia bài thủ công.');return {url:base,source,title,text,method:'worker',pagesLoaded:done.size,pagesDetected:Math.max(...found),paragraphs:[...done.values()].reduce((n,x)=>n+x.paragraphs,0),checkedAt:new Date().toISOString()};}
+ async function article(address,_cfg,onStatus=()=>{},loader=fetchPage){const base=articleLink(address),source=sourceFor(base);if(!base)throw Error('Chỉ hỗ trợ bài FNN/TBS hợp lệ.');const found=new Set([1]),done=new Map();let title='';for(let n=1;n<=Math.max(...found);n++){if(Math.max(...found)>MAX_PAGES)throw rejected('Bài vượt '+MAX_PAGES+' trang; hãy nhập thủ công. Không tự cắt nội dung.');onStatus('Cloudflare · Đang tải trang '+n+' / '+Math.max(...found)+' (số trang đã phát hiện)…');const r=await loader(articlePage(base,n),onStatus);if(articleLink(r.url)!==base||pageNumber(r.url)!==n||(source==='tbs'&&n===1&&!isDisplayFirst(new URL(r.url))))throw rejected('Trang '+n+' chuyển hướng hoặc không khớp bài gốc.');let a;try{a=extractPage(r.text,r.url);}catch(e){throw rejected(e.message||'Không xác nhận được thân bài.');}if(!title)title=a.title;else if(compact(a.title)!==compact(title))throw rejected('Tiêu đề trang '+n+' không khớp trang đầu.');if([...done.values()].some(x=>compact(x.text)===compact(a.text)))throw rejected('Trang '+n+' bị trùng toàn bộ nội dung; chưa xác nhận đủ bài.');const prev=done.get(n-1);if(prev){const tail=prev.text.split('\n\n').at(-1),head=a.text.split('\n\n')[0];if(compact(tail).length>=20&&compact(tail)===compact(head))throw rejected('Trang '+n+' lặp đoạn cuối trang trước; cần đối chiếu bài gốc.');}for(const x of a.pages)found.add(x);done.set(n,a);}
+  const text=[...done.values()].map(x=>x.text).join('\n\n');if(text.length>MAX_TEXT)throw rejected('Toàn bài vượt 15.000 ký tự. Không cắt tự động; hãy chia bài thủ công.');return {url:base,source,title,text,method:'worker',pagesLoaded:done.size,pagesDetected:Math.max(...found),paragraphs:[...done.values()].reduce((n,x)=>n+x.paragraphs,0),checkedAt:new Date().toISOString()};}
+ // Random FNN: try distinct candidate articles only after article-specific rejection.
+ // Never retry a service/network/rate-limit failure or write a partial article.
+ async function randomFnn(items,excluded=[],onStatus=()=>{},current=()=>true,load=article,random=Math.random){
+  const skip=new Set(excluded.map(u=>articleLink(u,'fnn')).filter(Boolean));
+  const pool=rows(items,'fnn').filter(x=>!skip.has(x.url));
+  const max=Math.min(5,pool.length),started=Date.now();let count=0,last='';
+  if(!max)throw Error('Không còn bài FNN khác trong danh sách hiện tại.');
+  while(count<max&&current()){
+   if(count&&Date.now()-started>=60000)break;
+   const item=pool.splice(Math.min(pool.length-1,Math.floor(random()*pool.length)),1)[0];count++;
+   onStatus('FNN · Thử bài '+count+'/'+max+' · '+item.title);
+   try{const a=await load(item.url,null,msg=>{if(current())onStatus('FNN · Bài '+count+'/'+max+' · '+msg);});if(!current())return null;return a;}
+   catch(e){if(!current())return null;if(!e.articleRejected)throw e;last=e.message;onStatus('FNN · Bỏ qua bài '+count+'/'+max+' · '+last);}
+  }
+  if(!current())return null;
+  throw Error('Đã thử '+count+' bài FNN nhưng chưa xác nhận được thân bài. Lý do cuối: '+last);
+ }
  function cleanRubyClipboard(html){if(!html||!/<(?:rt|rp)(?:\s|>)/i.test(html))return '';const d=parseInertHTML(html);if(!d.querySelector('ruby rt,ruby rp'))return '';return nodeText(d);}
- return {SOURCES,sourceFor,articleLink,historyLink,rows,pick,list,article,cleanRubyClipboard,parseList,extractPage,WORKER_URL,health,workerFetch,pageNumber,articlePage};
+ return {SOURCES,sourceFor,articleLink,historyLink,rows,pick,list,article,randomFnn,cleanRubyClipboard,parseList,extractPage,WORKER_URL,health,workerFetch,pageNumber,articlePage};
 })();
 if(typeof module!=='undefined')module.exports=News;
