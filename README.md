@@ -1,12 +1,12 @@
-# Nihongo Loop v1.2.2 — GitHub Pages
+# Nihongo Loop v1.2.4 — GitHub Pages
 
-Bản tĩnh cho mục đích tự học cá nhân, chuyển từ v0.9 Cloud (nền v0.6.11 PC). Không cần Render, Python, Node, server hay máy tính luôn bật. Không có chức năng NHK hoặc phát giọng đọc tự động. Nút Tạm dừng/Tiếp tục học chỉ điều khiển bộ đếm điểm danh, không phải Play/Stop âm thanh.
+Bản tĩnh cho mục đích tự học cá nhân, chuyển từ v0.9 Cloud (nền v0.6.11 PC). Không cần Render, Python, Node, server hay máy tính luôn bật. Có tích hợp NHK cho Luyện đọc. Voice chỉ dành cho từ vựng, không phát giọng đọc bài văn/hội thoại/câu dịch. Nút Tạm dừng/Tiếp tục học chỉ điều khiển bộ đếm điểm danh, không phải Play/Stop âm thanh.
 
 ## 1. Publish website
 
-1. Giải nén `Nihongo_Loop_v1.2.2_GitHub.zip`.
+1. Giải nén `Nihongo_Loop_v1.2.4_GitHub.zip`.
 2. Mở https://github.com/new, tạo repository **nihongo-loop** (Public nếu dùng GitHub Free). Nên tạo repo mới, không chuyển repo Cloud có tài liệu cá nhân sang public.
-3. Chọn Add file → Upload files; upload các file đã giải nén (index.html, style.css, app.js, demo.js, vocab.js, prompts.js, engine.js, README.md). `index.html` phải ở thư mục gốc. Không upload cả file ZIP. Commit lên main.
+3. Chọn Add file → Upload files; upload các file đã giải nén (index.html, style.css, app.js, demo.js, vocab.js, prompts.js, engine.js, nhk.js, README.md). `index.html` phải ở thư mục gốc. Không upload cả file ZIP. Commit lên main.
 4. Settings → Pages → Build and deployment → Source: Deploy from a branch → main → / (root) → Save.
 5. Khi deployment hoàn thành, vào Settings → Pages → Visit site. URL dự kiến `https://TEN_GITHUB.github.io/nihongo-loop/`. Truy cập bằng HTTPS; có thể mở từ PC và điện thoại. Không cần chạy bất cứ phần mềm nào tại nhà.
 
@@ -69,3 +69,32 @@ Kiểm thử v1.2: 58 phép kiểm tra logic đồng hồ và khôi phục dữ 
 - Nếu không có giọng Nhật, ứng dụng báo lỗi. Thêm giọng Japanese (ja-JP) trên thiết bị hoặc thử trình duyệt khác.
 - Bản vá từ v1.2.1: upload 6 file ở thư mục gốc repository hiện tại. Giữ URL và dữ liệu trình duyệt; không đổi localStorage, IndexedDB hoặc cấu trúc kho học. Không thay đổi luật học, đồng hồ, ngữ pháp trọng tâm hoặc tạo bài AI.
 - Kiểm thử v1.2.2: 42 phép kiểm tra logic phát âm với Web Speech API mô phỏng; kiểm tra cú pháp JavaScript. Chưa kiểm tra âm thanh thực tế trên thiết bị.
+
+## v1.2.3 — Sửa Furigana thiếu ở bài đọc dài
+
+- Giữ nguyên phân tích tuần tự tối đa 4 câu/750 ký tự theo cơ chế cũ; không thay đổi tốc độ, quota fallback, lịch học, voice hoặc bản PC.
+- Không bỏ cả phần ruby chỉ vì AI lệch khoảng trắng hoặc thay đổi một phần câu. Giữ nguyên chữ gốc, phục hồi các ruby có vị trí xác định được và không ghi đè cách đọc đã hợp lệ.
+- Khi tạo bài đọc mới, kiểm tra tất cả câu; nếu còn Kanji chưa có Furigana, bổ sung riêng sau khi hiển thị bài. Với bài đang lưu từ phiên bản trước, bấm **Bổ sung Furigana còn thiếu** ngay dưới bài đọc. Tận dụng dữ liệu đã lưu và kho từ vựng trước khi gọi Gemini. Không tạo lại bản dịch hay ngữ pháp.
+- Nếu API lỗi, không xác định được cách đọc hoặc hết quota, phần đã sửa vẫn lưu; nút cho phép thử lại. Có thể phát sinh lượt API bổ sung, không tự chuyển sang trả phí. Không đảm bảo AI phát âm mọi tên riêng đúng tuyệt đối.
+- Kana đã nằm trong văn bản gốc khi sao chép từ website vẫn được giữ nguyên, không tự xóa vì có thể là chữ cần thiết. Nút chỉ sửa Furigana hiển thị.
+- Cập nhật từ v1.2.2: sao lưu tiến độ và kho học, đóng các tab cũ, giải nén bản vá gồm index.html, engine.js, app.js, prompts.js, README.md vào repository hiện tại, commit và Ctrl+F5. Không đổi đường dẫn hay khóa lưu trữ.
+- Kiểm thử: 39 phép kiểm tra mô phỏng engine, gồm 21 câu, nhóm sửa riêng, cache, bảo toàn câu gốc và lỗi mạng.
+
+## v1.2.4 — NHK trong Luyện đọc
+
+- Bấm **NHK · Tin ngẫu nhiên** để thử lấy một tin từ RSS chính thức, rồi thử tải thân bài. Hoặc dán URL bài cụ thể và bấm **Lấy nội dung**. Các yêu cầu NHK không dùng API key, cookie đăng nhập hay proxy. Không tự dùng tóm tắt RSS thay cho toàn văn.
+- Nếu NHK từ chối CORS, cần xác nhận NHK ONE, hoặc HTML không có thân bài rõ ràng: bấm **Mở bài gốc**, tự đọc/xác nhận trên NHK nếu cần, sao chép phần nội dung bài viết, dán vào ô văn bản và bấm **Gắn nguồn cho văn bản đã dán**. Sau đó bấm **Tạo bài với AI** như trước. Nếu danh sách RSS không tải được, dùng link NHK NEWS WEB hoặc やさしい日本語 để chọn tin thủ công.
+- Nếu clipboard chứa HTML ruby, khi đang nhập URL NHK, app bỏ các phần rt/rp (cách đọc nhúng), giữ chữ gốc; văn bản thuần không bị tự suy đoán và xóa kana. Hãy kiểm tra toàn văn trước khi tạo bài. Đường dẫn NHK đã gắn được lưu theo bản nháp và bài học. Nếu sửa/dán lại nội dung, bấm Gắn nguồn lại. Không đọc voice cho bài, chỉ nút loa từ vựng cũ.
+- Cập nhật từ v1.2.3: giải nén bản vá, ghi đè app.js, index.html, style.css, README.md và thêm nhk.js. Giữ URL Pages, trình duyệt và dữ liệu website. Không thay đổi engine, prompts, vocab, khóa lưu trữ, timer hoặc kích thước nhóm AI.
+
+### Tùy chọn: GitHub Actions cho danh sách tin ngẫu nhiên
+
+Nếu RSS không đọc trực tiếp được trên trình duyệt, có thể dùng gói riêng `Nihongo_Loop_v1.2.4_NHK_Actions.zip`. Nó chỉ chứa `.github/workflows/nhk-pages.yml` và `tools/build_nhk_index.py`. Không cần cài Python trên PC. GitHub runner lấy RSS công khai và chỉ đưa tiêu đề, ngày và URL vào `nhk-index.json` trong bản triển khai Pages. Không commit bài báo hoặc nội dung cá nhân.
+
+1. Cập nhật web v1.2.4 trước. Trong Settings → Pages, đổi Source thành **GitHub Actions** (giữ nguyên URL).
+2. Giải nén gói Actions. Upload đúng hai đường dẫn trên repo main (nếu giao diện upload bỏ thư mục ẩn `.github`, dùng Add file → Create new file, nhập đầy đủ đường dẫn `.github/workflows/nhk-pages.yml`, dán nội dung, commit; tương tự `tools/build_nhk_index.py`).
+3. Actions → Deploy Nihongo Loop with NHK link index → Run workflow → main. Nếu GitHub yêu cầu enable workflow/Actions hoặc phê duyệt deployment, thực hiện trong giao diện repo.
+4. Workflow tự build lại khi push main, theo lịch hai lần/ngày UTC (có thể trễ), hoặc khi Run workflow. Nếu RSS phía runner không truy cập được, web vẫn deploy nhưng danh sách có thể trống; vẫn dùng mở link và dán thủ công. GitHub có thể tắt workflow theo lịch ở repo public không hoạt động 60 ngày.
+5. Workflow chỉ xuất 8 file web và nhk-index.json, không xuất tài liệu cá nhân. Không yêu cầu secrets bổ sung. Nếu repo dùng branch khác main, chỉnh branches trong YAML và chạy trên branch mặc định phù hợp. Nếu không muốn dùng Actions nữa, disable workflow rồi đổi Pages về Deploy from a branch → main / (root).
+
+Giới hạn: GitHub Pages không có backend/Playwright như PC. Không cam kết tự tải toàn văn NHK; không vượt qua xác nhận, hạn chế truy cập hoặc CORS. Chỉ sử dụng nội dung người dùng được quyền truy cập cho học cá nhân. Không gửi API key cho NHK hoặc GitHub Actions.
