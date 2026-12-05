@@ -1,10 +1,10 @@
-# Nihongo Loop v1.2.5 — GitHub Pages
+# Nihongo Loop v1.2.4 — GitHub Pages
 
 Bản tĩnh cho mục đích tự học cá nhân, chuyển từ v0.9 Cloud (nền v0.6.11 PC). Không cần Render, Python, Node, server hay máy tính luôn bật. Có tích hợp NHK cho Luyện đọc. Voice chỉ dành cho từ vựng, không phát giọng đọc bài văn/hội thoại/câu dịch. Nút Tạm dừng/Tiếp tục học chỉ điều khiển bộ đếm điểm danh, không phải Play/Stop âm thanh.
 
 ## 1. Publish website
 
-1. Giải nén `Nihongo_Loop_v1.2.5_GitHub.zip`.
+1. Giải nén `Nihongo_Loop_v1.2.4_GitHub.zip`.
 2. Mở https://github.com/new, tạo repository **nihongo-loop** (Public nếu dùng GitHub Free). Nên tạo repo mới, không chuyển repo Cloud có tài liệu cá nhân sang public.
 3. Chọn Add file → Upload files; upload các file đã giải nén (index.html, style.css, app.js, demo.js, vocab.js, prompts.js, engine.js, nhk.js, README.md). `index.html` phải ở thư mục gốc. Không upload cả file ZIP. Commit lên main.
 4. Settings → Pages → Build and deployment → Source: Deploy from a branch → main → / (root) → Save.
@@ -87,28 +87,15 @@ Kiểm thử v1.2: 58 phép kiểm tra logic đồng hồ và khôi phục dữ 
 - Nếu clipboard chứa HTML ruby, khi đang nhập URL NHK, app bỏ các phần rt/rp (cách đọc nhúng), giữ chữ gốc; văn bản thuần không bị tự suy đoán và xóa kana. Hãy kiểm tra toàn văn trước khi tạo bài. Đường dẫn NHK đã gắn được lưu theo bản nháp và bài học. Nếu sửa/dán lại nội dung, bấm Gắn nguồn lại. Không đọc voice cho bài, chỉ nút loa từ vựng cũ.
 - Cập nhật từ v1.2.3: giải nén bản vá, ghi đè app.js, index.html, style.css, README.md và thêm nhk.js. Giữ URL Pages, trình duyệt và dữ liệu website. Không thay đổi engine, prompts, vocab, khóa lưu trữ, timer hoặc kích thước nhóm AI.
 
-### Tùy chọn: GitHub Actions cho danh sách tin ngẫu nhiên
+## v1.2.6 — Gemini URL Context và giao diện sáng/tối
 
-Nếu RSS không đọc trực tiếp được trên trình duyệt, có thể dùng gói riêng `Nihongo_Loop_v1.2.4_NHK_Actions.zip`. Nó chỉ chứa `.github/workflows/nhk-pages.yml` và `tools/build_nhk_index.py`. Không cần cài Python trên PC. GitHub runner lấy RSS công khai và chỉ đưa tiêu đề, ngày và URL vào `nhk-index.json` trong bản triển khai Pages. Không commit bài báo hoặc nội dung cá nhân.
+Bản này dựa trực tiếp trên v1.2.4 GitHub thường, không dùng bản Actions hoặc Bookmarklet v1.2.5.
 
-1. Cập nhật web v1.2.4 trước. Trong Settings → Pages, đổi Source thành **GitHub Actions** (giữ nguyên URL).
-2. Giải nén gói Actions. Upload đúng hai đường dẫn trên repo main (nếu giao diện upload bỏ thư mục ẩn `.github`, dùng Add file → Create new file, nhập đầy đủ đường dẫn `.github/workflows/nhk-pages.yml`, dán nội dung, commit; tương tự `tools/build_nhk_index.py`).
-3. Actions → Deploy Nihongo Loop with NHK link index → Run workflow → main. Nếu GitHub yêu cầu enable workflow/Actions hoặc phê duyệt deployment, thực hiện trong giao diện repo.
-4. Workflow tự build lại khi push main, theo lịch hai lần/ngày UTC (có thể trễ), hoặc khi Run workflow. Nếu RSS phía runner không truy cập được, web vẫn deploy nhưng danh sách có thể trống; vẫn dùng mở link và dán thủ công. GitHub có thể tắt workflow theo lịch ở repo public không hoạt động 60 ngày.
-5. Workflow chỉ xuất 8 file web và nhk-index.json, không xuất tài liệu cá nhân. Không yêu cầu secrets bổ sung. Nếu repo dùng branch khác main, chỉnh branches trong YAML và chạy trên branch mặc định phù hợp. Nếu không muốn dùng Actions nữa, disable workflow rồi đổi Pages về Deploy from a branch → main / (root).
+- Bấm NHK · Tin ngẫu nhiên: thử RSS trực tiếp, nếu bị chặn thì dùng Gemini URL Context truy xuất trang RSS/trang tin NHK công khai, trích các link bài. Link do AI trả về chưa được xác minh độc lập; phải truy xuất bài riêng trước khi nhập. Có thể dán link bài NHK và bấm Lấy nội dung để bỏ qua bước lấy danh sách.
+- Với mỗi bài: thử đọc trực tiếp, nếu không được thì gọi Gemini native generateContent với `url_context`. Chỉ chấp nhận phản hồi hoàn thành và metadata SUCCESS khớp URL yêu cầu; kiểm tra định dạng, độ dài và trạng thái đầy đủ do model báo. Metadata chỉ chứng minh truy xuất URL thành công, không chứng minh văn bản đúng hoặc đầy đủ. Luôn kiểm tra bài gốc trước khi học. Không vượt xác nhận NHK ONE, tường phí hay hạn chế truy cập. Nếu không lấy được, vẫn cho mở bài gốc và dán thủ công; không ghi đè nháp khi thất bại.
+- Dùng API key Gemini đã lưu. Model URL Context: 3.6 Flash, 3.5 Flash-Lite, 3.1 Flash-Lite. Nếu model đang lưu không nằm trong danh sách đã xác nhận, dùng 3.6 Flash khi bật tự chuyển model; nếu tắt, báo chọn model phù hợp. Không thay đổi model cài đặt hay cơ chế fallback của bài học. Nếu 429/503, báo lỗi và không tự gọi thêm URL Context. URL Context dùng token/quota; không bảo đảm miễn phí nếu dự án bật billing. Không dùng Google Search hoặc proxy. Key chỉ gửi HTTPS tới Google như trước.
+- Cache danh sách 30 phút, nội dung 6 giờ, tối đa 12 mục trong localStorage, không chứa API key. Không dùng nhk-index.json hoặc phụ thuộc GitHub Actions.
+- Nút Chế độ tối/sáng cạnh Furigana. Mặc định sáng, lưu lựa chọn riêng trên từng trình duyệt; áp dụng tất cả các trang, không reset tiến độ, bài học, tài liệu, API. Không thay đổi voice từ vựng, không có voice bài đọc; không thay đổi tốc độ/phân nhóm AI, kho học hoặc quy tắc học của v1.2.4.
+- Cập nhật: xuất tiến độ và kho học để dự phòng, đóng tab cũ, upload 7 file bản vá vào gốc repository cũ, commit, mở cùng URL và Ctrl+F5. Nếu đã dùng workflow NHK cũ: tắt workflow riêng Deploy Nihongo Loop with NHK link index (hoặc xóa `.github/workflows/nhk-pages.yml`), vào Settings → Pages → Source: Deploy from a branch → main / (root) → Save. Có thể xóa `tools/build_nhk_index.py` cũ. Không xóa repository hoặc dữ liệu website. GitHub vẫn có thể hiển thị workflow triển khai Pages tự động của chính GitHub; không cần tự cài workflow riêng.
 
-Giới hạn: GitHub Pages không có backend/Playwright như PC. Không cam kết tự tải toàn văn NHK; không vượt qua xác nhận, hạn chế truy cập hoặc CORS. Chỉ sử dụng nội dung người dùng được quyền truy cập cho học cá nhân. Không gửi API key cho NHK hoặc GitHub Actions.
-
-
-## v1.2.5 — Dấu trang Copy NHK (Bookmarklet)
-
-Bản vá từ v1.2.4 gồm 5 file: app.js, nhk.js, index.html, style.css, README.md. Giữ nguyên .github/workflows/nhk-pages.yml và tools/build_nhk_index.py đã cài; workflow hiện tại đã copy đủ các file web. Không đổi nguồn Pages hoặc URL. Không đổi API, prompt, engine, Voice từ vựng, timer hay các khóa lưu trữ. Sao lưu tiến độ và kho học trước khi cập nhật; ghi đè file trùng tên, commit main, kiểm tra Actions deploy thành công rồi Ctrl+F5.
-
-**Cài một lần trong Chrome/Edge:**
-1. Mở Luyện đọc → phần NHK → Cài dấu trang Copy NHK. Bấm Sao chép mã dấu trang. Nếu clipboard bị chặn, chọn mã trong ô rồi Ctrl+C.
-2. Bấm Ctrl+D tạo dấu trang bất kỳ, đặt tên Copy NHK. Mở trình quản lý dấu trang (Chrome Ctrl+Shift+O; Edge Ctrl+Shift+O), tìm Copy NHK → Edit/Chỉnh sửa. Thay toàn bộ trường URL bằng mã `javascript:...` vừa sao chép, lưu. Có thể bật thanh dấu trang Ctrl+Shift+B trên Chrome/Edge. Không dán mã vào thanh địa chỉ của NHK; dùng trường URL của dấu trang.
-3. Chọn NHK · Tin ngẫu nhiên hoặc nhập link NHK; nếu tải trực tiếp thất bại, bấm Mở bài gốc. Hoàn tất xác nhận NHK ONE trên chính NHK nếu cần.
-4. Khi bài báo hiển thị, bấm dấu trang Copy NHK. Nó đọc phần thân bài nhìn thấy được, bỏ ruby rt/rp, menu và các phần phụ được nhận diện. Nếu không tìm được thân bài, bôi đen đoạn muốn học rồi bấm lại. Không tự lấy nội dung bị khóa hoặc gọi mạng. Nếu clipboard không được cấp phép, sao chép dữ liệu trong hộp thoại hiện ra.
-5. Quay về Nihongo Loop → Nhập bài đã copy NHK, hoặc Ctrl+V vào ô Văn bản tiếng Nhật. App kiểm tra định dạng, tự điền nội dung, link và tiêu đề; nếu đang có bản nháp khác sẽ hỏi trước khi thay thế. Bài đang học không bị thay thế. Kiểm tra văn bản với bài gốc rồi Tạo bài với AI. Bản nháp và nguồn được lưu như v1.2.4.
-
-Không chạy bookmarklet trên trang khác NHK; không cần extension, server, proxy, key hay gửi dữ liệu ra ngoài. Chỉ dùng cho bài được phép đọc và học cá nhân. Chất lượng trích xuất phụ thuộc cấu trúc trang NHK, có thể cần chọn đoạn bằng tay. Không đảm bảo lấy toàn văn nếu NHK chỉ hiển thị một phần, và không vượt qua xác nhận hoặc giới hạn truy cập. Trên điện thoại tùy trình duyệt hỗ trợ javascript: bookmark; nếu không chạy, vẫn dùng cách sao chép/dán thủ công + Gắn nguồn. Clipboard API tùy quyền trình duyệt; nếu nút nhập không hoạt động, dán vào ô văn bản. Giới hạn mỗi bài 15.000 ký tự; chọn một phần nếu dài hơn. Không thêm Voice cho bài đọc.
+Tài liệu: https://ai.google.dev/gemini-api/docs/generate-content/url-context và https://ai.google.dev/gemini-api/docs/pricing. Chưa xác nhận truy xuất NHK thật qua Gemini; tính năng phụ thuộc khả năng truy cập và model/quota tài khoản.
