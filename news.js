@@ -28,7 +28,7 @@ const News = (()=>{
  const health=()=>workerFetch('/health');
  async function fetchPage(address,onStatus){const j=await workerFetch('/fetch',{url:address},onStatus);if(typeof j.html!=='string'||typeof j.url!=='string'||j.html.length>3500000)throw Error('Dữ liệu HTML từ Worker không hợp lệ.');return {text:j.html,url:j.url};}
  async function list(source,_cfg,onStatus=()=>{}){const s=SOURCES[source];if(!s)throw Error('Nguồn tin không hợp lệ.');const key='list:'+source,cached=cacheRead(key,30*60000);if(cached&&rows(cached.items,source).length)return {...cached,cached:true};let error='';for(const address of s.pages){try{onStatus('Cloudflare · Đang lấy danh sách '+s.name+'…');const r=await fetchPage(address,onStatus);if(sourceFor(r.url)!==source)throw Error('Nguồn tin chuyển hướng ngoài phạm vi.');const items=parseList(r.text,r.url,source);if(items.length){const result={items,method:'worker'};cacheWrite(key,result);return result;}}catch(e){error=e.message;if(/cấu hình|khóa|CORS|phiên bản|HTTP 401|HTTP 403|giới hạn tần suất|đang bận|chưa cập nhật|Không kết nối/i.test(error))break;}}throw Error(error||'Không tìm thấy danh sách tin hợp lệ.');}
- const NOISE='rt,rp,script,style,noscript,nav,header,footer,aside,button,form,figure,figcaption,iframe,video,audio,svg,template,[hidden],[aria-hidden="true"],[role="navigation"],[role="complementary"],[class*="related" i],[class*="recommend" i],[class*="breadcrumb" i],[class*="ranking" i],[class*="share-button" i],[class*="pagination" i],[class*="pager" i],[style*="display:none" i],[style*="display: none" i]';
+ const NOISE='rt,rp,script,style,noscript,nav,header,footer,aside,button,form,figure,figcaption,iframe,video,audio,svg,template,[hidden],[aria-hidden="true"],[role="navigation"],[role="complementary"],[class*="related" i],[class*="recommend" i],[class*="breadcrumb" i],[class*="ranking" i],[class*="share-button" i],[class*="pagination" i],[class*="pager" i],[class*="paging" i],[class*="carousel" i],[class*="gallery" i],[class*="slider" i],[style*="display:none" i],[style*="display: none" i]';
  const BODIES=['[itemprop="articleBody"]','#js-article-body','#article-body','.article-body','.article-body__content','.article-body-content','.article-body-text','.articleBody','.article__body','.article_body','.article-detail-body','.article-detail__body','.article-text','.article__text','.article-contents','.article-content','.article_content','[data-testid="article-body"]'];
  const BLOCK=/^(P|DIV|SECTION|ARTICLE|MAIN|H[1-6]|LI|BLOCKQUOTE|DD|DT|TD|TH|UL|OL|TABLE|TR|DL)$/;
  // Normalize formatting only; never rewrite punctuation, kana, or duplicate paragraphs.
@@ -41,21 +41,48 @@ const News = (()=>{
  // A read-more label is navigation only if its href is an actual subsequent page of this article.
  const PAGE_LABEL=/^(?:続きを読む|続き(?:を読む)?|次へ|次のページ(?:へ)?|次ページ(?:へ)?|次を読む|次へ進む|Next(?: page)?)(?:[\s　›»＞>：:（(【\[0-9０-９]|$)/i;
  function forwardPage(a,address,base,number){try{const u=new URL(a.getAttribute('href'),address);return articleLink(u.href)===base&&u.searchParams.has('page')&&pageNumber(u.href)>number;}catch{return false;}}
- function isPagerLabel(a){return PAGE_LABEL.test(clean(a.textContent||''))||a.rel==='next';}
+ const PAGER='[class*="pagination" i],[class*="pager" i],[class*="paging" i],[aria-label*="pagination" i],[aria-label*="ページ送り"]';
+ const UNRELATED='header,footer,aside,[class*="related" i],[class*="recommend" i],[class*="ranking" i],[class*="breadcrumb" i],[class*="carousel" i],[class*="gallery" i],[class*="slider" i],[hidden],[aria-hidden="true"]';
+ const relNext=a=>String(a.getAttribute('rel')||'').toLowerCase().split(/\s+/).includes('next');
+ function isPagerLabel(a){return PAGE_LABEL.test(clean(a.textContent||''))||relNext(a);}
+ function pageError(number,a,reason){const label=clean(a.textContent||'').slice(0,60)||a.getAttribute('rel')||'(không có nhãn)';const href=String(a.getAttribute('href')||'').slice(0,180);return Error('Trang '+number+': '+reason+' [nhãn: '+label+'; href: '+href+'].');}
+
  function extractPage(raw,address){const d=parseInertHTML(raw),base=articleLink(address),number=pageNumber(address);if(!base)throw Error('URL bài không hợp lệ.');if(restricted(d))throw Error('Nguồn giới hạn truy cập. Không lấy nội dung.');const title=clean(d.querySelector('h1')?.textContent||d.querySelector('meta[property="og:title"]')?.content||'');if(!title)throw Error('Không tìm được tiêu đề bài.');const canonical=d.querySelector('link[rel="canonical"]')?.getAttribute('href');if(canonical&&articleLink(new URL(canonical,address).href)!==base)throw Error('Canonical không khớp bài đang lấy.');
-  const pages=new Set([number]);let uncertain=false;
-  for(const a of d.querySelectorAll('a[href],link[rel="next"][href],link[rel="prev"][href]')){let u;try{u=new URL(a.getAttribute('href'),address);}catch{continue;}const label=clean(a.textContent||'');const next=isPagerLabel(a);if(articleLink(u.href)!==base){if(a.rel==='next')uncertain=true;continue;}if(u.searchParams.has('page')){try{pages.add(pageNumber(u.href));}catch{uncertain=true;}}else if(next&&number===1){uncertain=true;}if(next&&pageNumber(u.href)<=number)uncertain=true;}
-  // Numeric page counts printed by common pagers (e.g. 1/3, 1ページ / 3ページ).
-  for(const el of d.querySelectorAll('[class*="pagination" i],[class*="pager" i]')){const s=clean(el.textContent);for(const m of s.matchAll(/(?:^|\s)(\d{1,2})\s*(?:ページ)?\s*\/\s*(\d{1,2})(?:ページ)?(?:\s|$)/g)){if(Number(m[1])===number)pages.add(Number(m[2]));}}
-  if(uncertain)throw Error('Có dấu hiệu phân trang chưa xác định được. Mở bài gốc để kiểm tra.');
-  // Prefer specific body selectors. Never extract all of main or a generated summary.
+  // Identify the article body before interpreting navigation. Unrelated news links
+  // and site-wide rel=next metadata are not pagination of this article.
   let roots=[],selector='';for(const sel of BODIES){const r=[...d.querySelectorAll(sel)].filter(x=>!x.closest('[hidden],[aria-hidden="true"],aside,nav,footer,header'));if(r.length){roots=r.filter(x=>!r.some(y=>x!==y&&y.contains(x)));selector=sel;break;}}
   if(!roots.length)throw Error('Không nhận diện được vùng thân bài HTML. Mở bài gốc và dán văn bản.');if(roots.length!==1)throw Error('Có nhiều vùng thân bài; chưa xác định được nguyên văn.');
+  const body=roots[0],pages=new Set([number]);
+  const links=[...d.querySelectorAll('a[href],link[rel][href]')];
+  const sameArticlePage=a=>{try{const u=new URL(a.getAttribute('href'),address);return articleLink(u.href)===base&&u.searchParams.has('page');}catch{return false;}};
+  const pagers=[...d.querySelectorAll(PAGER)].filter(el=>!el.closest(UNRELATED)&&(body.contains(el)||[...el.querySelectorAll('a[href]')].some(sameArticlePage)));
+  for(const a of links){
+    if(a.closest(UNRELATED))continue;
+    let u;try{u=new URL(a.getAttribute('href'),address);}catch{continue;}
+    const same=articleLink(u.href)===base, label=clean(a.textContent||''), next=isPagerLabel(a);
+    const inBody=body.contains(a), inPager=pagers.some(el=>el.contains(a));
+    const explicitContinue=/^(?:続きを読む|続き(?:を読む)?)(?:[\s　›»＞>：:（(【\[0-9０-９]|$)/.test(label);
+    // Ignore next-article, menu and carousel links; only explicit continuation
+    // in the body or a confirmed article pager can raise ambiguity for other URLs.
+    if(!same){if((inPager&&next)||(inBody&&explicitContinue))throw pageError(number,a,'Liên kết đọc tiếp không khớp bài gốc');continue;}
+    if(u.searchParams.has('page')){
+      let target;try{if(u.searchParams.getAll('page').length!==1)throw Error();target=pageNumber(u.href);}catch{throw pageError(number,a,'Số trang không hợp lệ');}
+      pages.add(target);
+      if(next&&target<=number&&(inBody||inPager)&&explicitContinue)throw pageError(number,a,'Nút đọc tiếp không trỏ đến trang sau');
+    }else if(next&&(inPager||(inBody&&explicitContinue))) {
+      // A plain return-to-first-page or same-page anchor outside the article pager
+      // is not evidence of another page. Real unresolvable read-more still fails.
+      throw pageError(number,a,'Nút phân trang không có tham số page xác minh được');
+    }else if(relNext(a)&&a.tagName==='LINK'){
+      throw pageError(number,a,'Metadata trang tiếp theo không có số trang xác minh được');
+    }
+  }
+  for(const el of pagers){const t=clean(el.textContent);for(const m of t.matchAll(/(?:^|\s)(\d{1,2})\s*(?:ページ)?\s*\/\s*(\d{1,2})(?:ページ)?(?:\s|$)/g)){if(Number(m[1])===number)pages.add(Number(m[2]));}}
   const root=roots[0].cloneNode(true);
   // Only remove recognized navigation links with verified next-page URLs. Never discard arbitrary prose.
   for(const a of root.querySelectorAll('a[href]'))if(isPagerLabel(a)&&forwardPage(a,address,base,number))a.remove();
   // Check access prompts before dropping ordinary navigation/noise; do not bypass a paywall.
-  for(const el of root.querySelectorAll('a,button,[role="button"]')){if(el.closest('[hidden],[aria-hidden="true"]'))continue;const label=clean(el.textContent);if(/会員登録して続きを読む|ログインして続きを読む|この記事は有料|購読して続きを読む/.test(label))throw Error('Trang '+number+': có yêu cầu đăng nhập/đăng ký để đọc tiếp.');if(PAGE_LABEL.test(label)&&/続きを読む|続き/.test(label))throw Error('Trang '+number+': nút đọc tiếp chưa có liên kết phân trang xác minh được.');}
+  for(const el of root.querySelectorAll('a,button,[role="button"]')){if(el.closest(UNRELATED))continue;const label=clean(el.textContent);if(/会員登録して続きを読む|ログインして続きを読む|この記事は有料|購読して続きを読む/.test(label))throw Error('Trang '+number+': có yêu cầu đăng nhập/đăng ký để đọc tiếp.');if(PAGE_LABEL.test(label)&&/続きを読む|続き/.test(label))throw Error('Trang '+number+': nút đọc tiếp chưa có liên kết phân trang xác minh được.');}
   const lines=nodeText(root).split('\n').filter(Boolean);const text=lines.join('\n\n'),c=compact(text);if(!/[\u3040-\u30ff\u3400-\u9fff]/.test(c)||c.length<25||!/[。！？]/.test(c))throw Error('Trang '+number+': thân bài trống hoặc quá ngắn để xác nhận.');
   if(/(?:…|\.\.\.)$/.test(c))throw Error('Trang '+number+': thân bài kết thúc bằng dấu ba chấm, chưa xác nhận được nội dung đầy đủ (đã phát hiện '+Math.max(...pages)+' trang).');
   if(/会員登録して続きを読む|ログインして続きを読む|この記事は有料|購読して続きを読む/.test(text)||lines.some(x=>/^(?:続きを読む|続き(?:を読む)?)(?:[\s　›»＞>]*|[。！!]?)$/.test(x)))throw Error('Trang '+number+': phát hiện lời nhắc đọc tiếp chưa xác minh được hoặc giới hạn truy cập.');
