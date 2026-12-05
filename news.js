@@ -49,11 +49,52 @@ const News = (()=>{
  function isPagerLabel(a){return PAGE_LABEL.test(clean(a.textContent||''))||relNext(a);}
  function pageError(number,a,reason){const label=clean(a.textContent||'').slice(0,60)||a.getAttribute('rel')||'(không có nhãn)';const href=String(a.getAttribute('href')||'').slice(0,180);return Error('Trang '+number+': '+reason+' [nhãn: '+label+'; href: '+href+'].');}
 
+ // FNN can expose several body fragments or duplicate desktop/mobile variants.
+ // Resolve only using source DOM evidence; never pick the longest unrelated block.
+ function fnnBody(d,roots,selector,number){
+  const detail=(rs)=>rs.map(x=>({tag:x.tagName,id:x.id||'',className:x.getAttribute('class')||'',chars:compact(nodeText(x)).length})).map(x=>x.tag+(x.id?'#'+x.id:'')+(x.className?'.'+x.className.trim().replace(/\s+/g,'.'):'')+' ('+x.chars+' ký tự)').join('; ').slice(0,500);
+  const fail=rs=>{throw Error('FNN trang '+number+': có nhiều vùng thân bài chưa xác minh được ['+selector+': '+detail(rs)+'].');};
+  const usable=roots.filter(x=>!x.closest(UNRELATED)&&!x.closest('[style*="display:none" i],[style*="display: none" i]'));
+  if(!usable.length||usable.length>50)fail(roots.slice(0,50));
+  // If the headline belongs to a semantic article, ignore body candidates in other articles.
+  const headline=d.querySelector('h1'),scope=headline?.closest('article,[itemtype*="NewsArticle" i],[itemtype*="schema.org/Article" i]');
+  const inScope=scope?usable.filter(x=>scope.contains(x)):[];
+  const selected=inScope.length?inScope:usable;
+  // Keep empty candidates with a genuine read-more/access control: never hide a gate.
+  const records=selected.map(el=>({el,text:compact(nodeText(el))}));
+  const nonempty=records.filter(x=>x.text);
+  if(records.some(x=>!x.text&&x.el.querySelector('a,button,[role="button"]')))fail(selected);
+  if(!nonempty.length)fail(selected);
+  if(nonempty.length===1)return nonempty[0].el;
+  // Identical variants: keep one only if the first preserves all continuation links
+  // and access controls appearing in the duplicates.
+  const controls=el=>[...el.querySelectorAll('a[href],button,[role="button"]')].filter(a=>!a.closest(UNRELATED)&&(isPagerLabel(a)||/会員登録|ログイン|購読|有料/.test(clean(a.textContent))||(/(?:[?&]page=)/.test(a.getAttribute('href')||'')))).map(a=>[clean(a.textContent),a.getAttribute('href')||'',a.getAttribute('rel')||''].join('|'));
+  const sameControls=(a,b)=>controls(b).every(x=>controls(a).includes(x));
+  const full=nonempty.find(a=>nonempty.every(b=>a.text===b.text&&sameControls(a.el,b.el)));
+  if(full)return full.el;
+  // For genuinely split blocks, require one common article-content container,
+  // complete non-overlapping fragments, and exact agreement with its visible text.
+  // Do not deduplicate legitimate repeated prose inside one article.
+  const els=nonempty.map(x=>x.el);
+  const articleScopes=new Set(els.map(el=>el.closest('article,[itemtype*="NewsArticle" i],[itemtype*="schema.org/Article" i]')).filter(Boolean));
+  if(articleScopes.size>1)fail(selected);
+  let parent=els[0].parentElement;
+  while(parent&&!els.every(el=>parent.contains(el)))parent=parent.parentElement;
+  const semantic=parent&&(parent.matches('article,[itemprop="articleBody"],'+BODIES.join(','))||parent.closest('article,[itemtype*="NewsArticle" i],[itemtype*="schema.org/Article" i]')||/article|story|news.?body/i.test((parent.id||'')+' '+(parent.getAttribute('class')||'')));
+  if(semantic&&!parent.matches('main,body,html')&&!parent.closest(UNRELATED)&&(!scope||scope.contains(parent))){
+   const texts=nonempty.map(x=>x.text);
+   const overlap=texts.some((x,i)=>texts.some((y,j)=>i!==j&&(x.includes(y)||y.includes(x)||(x.length>=20&&y.length>=20&&x.includes(y.slice(0,20))&&y.includes(x.slice(-20))))));
+   if(!overlap&&compact(nodeText(parent))===texts.join('')&&selected.every(x=>parent.contains(x)))return parent;
+  }
+  fail(selected);
+ }
  function extractPage(raw,address){const d=parseInertHTML(raw),base=articleLink(address),number=pageNumber(address);if(!base)throw Error('URL bài không hợp lệ.');if(restricted(d))throw Error('Nguồn giới hạn truy cập. Không lấy nội dung.');const title=clean(d.querySelector('h1')?.textContent||d.querySelector('meta[property="og:title"]')?.content||'');if(!title)throw Error('Không tìm được tiêu đề bài.');const canonical=d.querySelector('link[rel="canonical"]')?.getAttribute('href');if(canonical&&articleLink(new URL(canonical,address).href)!==base)throw Error('Canonical không khớp bài đang lấy.');
   // Identify the article body before interpreting navigation. Unrelated news links
   // and site-wide rel=next metadata are not pagination of this article.
   let roots=[],selector='';for(const sel of BODIES){const r=[...d.querySelectorAll(sel)].filter(x=>!x.closest('[hidden],[aria-hidden="true"],aside,nav,footer,header'));if(r.length){roots=r.filter(x=>!r.some(y=>x!==y&&y.contains(x)));selector=sel;break;}}
-  if(!roots.length)throw Error('Không nhận diện được vùng thân bài HTML. Mở bài gốc và dán văn bản.');if(roots.length!==1)throw Error('Có nhiều vùng thân bài; chưa xác định được nguyên văn.');
+  if(!roots.length)throw Error('Không nhận diện được vùng thân bài HTML. Mở bài gốc và dán văn bản.');
+  if(sourceFor(address)==='fnn'&&roots.length>1)roots=[fnnBody(d,roots,selector,number)];
+  if(roots.length!==1)throw Error('Có nhiều vùng thân bài; chưa xác định được nguyên văn.');
   const body=roots[0],pages=new Set([number]);
   const links=[...d.querySelectorAll('a[href],link[rel][href]')];
   const sameArticlePage=a=>{try{const u=new URL(a.getAttribute('href'),address);return articleLink(u.href)===base&&(u.searchParams.has('page')||isDisplayFirst(u));}catch{return false;}};
