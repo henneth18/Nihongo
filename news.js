@@ -49,6 +49,55 @@ const News = (()=>{
  function isPagerLabel(a){return PAGE_LABEL.test(clean(a.textContent||''))||relNext(a);}
  function pageError(number,a,reason){const label=clean(a.textContent||'').slice(0,60)||a.getAttribute('rel')||'(không có nhãn)';const href=String(a.getAttribute('href')||'').slice(0,180);return Error('Trang '+number+': '+reason+' [nhãn: '+label+'; href: '+href+'].');}
 
+ // FNN publisher profiles and other-article cards are not story prose.
+ // Work on the detached DOM before selecting/merging article body candidates.
+ function pruneFnnExtras(d,address,base){
+  const profileUrl=a=>{try{const u=new URL(a.getAttribute('href'),address);return sourceFor(u.href)==='fnn'&&/^\/list\/author\/[^/]+\/?$/.test(u.pathname);}catch{return false;}};
+  const otherUrl=a=>{try{const u=new URL(a.getAttribute('href'),address);const b=articleLink(u.href,'fnn');return b&&b!==base;}catch{return false;}};
+  const anchors=el=>[...(el.matches('a[href]')?[el]:[]),...el.querySelectorAll('a[href]')];
+  const metadata=el=>(el.id||'')+' '+(el.getAttribute('class')||'');
+  const moduleName=/(?:^|[\s_-])(?:author|reporter|writer|publisher|station)[_-]+(?:profile|box|info|card|articles?|list|description|bio|detail|introduction)(?:$|[\s_-])|(?:^|[\s_-])(?:profile|bio)[_-]+(?:author|reporter|writer|publisher|station)(?:$|[\s_-])/i;
+  const relatedName=/(?:^|[\s_-])(?:author|reporter|writer|publisher|station)[_-]+(?:other[_-]+)?(?:articles?|list)(?:$|[\s_-])/i;
+  const relatedHeading=t=>/^[^。！？\n]{1,65}の(?:他|ほか|その他)の記事$/.test(clean(t));
+  const protectedBlock=el=>el.matches('h1,article,main,body,html')||!!el.querySelector('h1,[data-news-restricted],[class*="paywall" i],[class*="subscription-wall" i]')||/会員登録して続きを読む|ログインして続きを読む|この記事は有料|購読して続きを読む/.test(clean(el.textContent))||anchors(el).some(a=>{try{const u=new URL(a.getAttribute('href'),address);return articleLink(u.href)===base&&(u.searchParams.has('page')||isPagerLabel(a));}catch{return false;}})||[...el.querySelectorAll('a,button,[role="button"]')].some(a=>/^(?:続きを読む|続き(?:を読む)?)(?:[\s　›»＞>：:（(【\[0-9０-９]|$)/.test(clean(a.textContent)));
+  const profileKey=a=>new URL(a.getAttribute('href'),address).pathname.replace(/\/$/,'');
+  const bylines=new Map();
+  for(const a of d.querySelectorAll('a[href]'))if(profileUrl(a)){const t=clean(a.textContent);if(t&&t.length<=24&&!/[。！？\n]/.test(t)){const k=profileKey(a);if(!bylines.has(k)||t.length<bylines.get(k).length)bylines.set(k,t);}}
+  // A profile link wrapping multiple blocks (name and bio) is the pattern
+  // exposed by FNN article pages. A simple inline author link is not enough.
+  for(const a of [...d.querySelectorAll('a[href]')]){
+   if(!d.contains(a)||!profileUrl(a)||protectedBlock(a))continue;
+   const blockTexts=[...a.querySelectorAll('p,div,span,dd,dt,h2,h3,h4')].filter(e=>!e.querySelector('p,div,span,dd,dt,h2,h3,h4')).map(e=>clean(e.textContent)).filter(Boolean);
+   const label=bylines.get(profileKey(a)),text=clean(a.textContent);
+   const namedBio=label&&text.startsWith(label)&&text.length>=label.length+20&&/(?:発信|お届け|紹介|配信|伝え)(?:します|しています|していきます)[。！]?$/u.test(text);
+   if(moduleName.test(metadata(a))||namedBio||(blockTexts.length>=2&&blockTexts.some(t=>t.length>=12)&&text.length>=20))a.remove();
+  }
+  // Named publisher/profile modules: preserve any nested story body or access
+  // control. Match explicit module names, not arbitrary text or station names.
+  for(const el of [...d.querySelectorAll('[class],[id]')]){
+   if(!d.contains(el)||!moduleName.test(metadata(el))||protectedBlock(el)||el.querySelector(BODIES.join(',')))continue;
+   if(relatedName.test(metadata(el))){if(anchors(el).some(otherUrl)&&!el.matches(BODIES.join(',')))el.remove();}
+   else if(!anchors(el).some(otherUrl)&&(!el.matches(BODIES.join(','))||anchors(el).some(profileUrl)))el.remove();
+  }
+  // Other-article list: require a standalone heading plus links to other FNN
+  // articles. Climb only as far as a self-contained card module, not story text.
+  const headings=[...d.querySelectorAll('h2,h3,h4,h5,h6,div,p,span,strong,[role="heading"]')].filter(e=>relatedHeading(e.textContent)&&![...e.children].some(c=>relatedHeading(c.textContent)));
+  for(const h of headings){
+   if(!d.contains(h))continue;
+   for(let box=h.parentElement;box;box=box.parentElement){
+    if(protectedBlock(box)||box.matches(BODIES.join(','))||box.querySelector(BODIES.join(',')))break;
+    if(!anchors(box).some(otherUrl))continue;
+    const check=box.cloneNode(true);
+    // The residual text must contain only module labels, not independent prose.
+    for(const a of check.querySelectorAll('a[href]'))if(otherUrl(a)||profileUrl(a))a.remove();
+    for(const e of [...check.querySelectorAll('h2,h3,h4,h5,h6,div,p,span,strong,[role="heading"]')])if(relatedHeading(e.textContent))e.remove();
+    const rest=clean(check.textContent);
+    if(!rest||/^(?:一覧ページへ|一覧へ|もっと見る|記事一覧)(?:[\s　›»＞>→]*)$/.test(rest))box.remove();
+    break;
+   }
+  }
+ }
+
  // FNN can expose several body fragments or duplicate desktop/mobile variants.
  // Resolve only using source DOM evidence; never pick the longest unrelated block.
  function fnnBody(d,roots,selector,number){
@@ -89,6 +138,7 @@ const News = (()=>{
   fail(selected);
  }
  function extractPage(raw,address){const d=parseInertHTML(raw),base=articleLink(address),number=pageNumber(address);if(!base)throw Error('URL bài không hợp lệ.');if(restricted(d))throw Error('Nguồn giới hạn truy cập. Không lấy nội dung.');const title=clean(d.querySelector('h1')?.textContent||d.querySelector('meta[property="og:title"]')?.content||'');if(!title)throw Error('Không tìm được tiêu đề bài.');const canonical=d.querySelector('link[rel="canonical"]')?.getAttribute('href');if(canonical&&articleLink(new URL(canonical,address).href)!==base)throw Error('Canonical không khớp bài đang lấy.');
+  if(sourceFor(address)==='fnn')pruneFnnExtras(d,address,base);
   // Identify the article body before interpreting navigation. Unrelated news links
   // and site-wide rel=next metadata are not pagination of this article.
   let roots=[],selector='';for(const sel of BODIES){const r=[...d.querySelectorAll(sel)].filter(x=>!x.closest('[hidden],[aria-hidden="true"],aside,nav,footer,header'));if(r.length){roots=r.filter(x=>!r.some(y=>x!==y&&y.contains(x)));selector=sel;break;}}
