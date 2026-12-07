@@ -37,3 +37,12 @@ button.playing,button.playing:hover{background:#a53b38;color:white;border-color:
 
 /* v1.2.8: compact source picker; hide an empty status while retaining actual feedback. */
 .news-panel #newsStatus:empty{display:none}.news-panel .news-source-actions{margin-top:0}.news-panel #newsHome{display:inline-block;color:var(--green)}
+
+#generationActions button:disabled{opacity:.45;cursor:not-allowed;filter:none;}#partialPanel{margin-top:20px;border-top:1px solid var(--line);padding-top:15px;}#generationProgress:empty{display:none;}
+
+/* Keep generation actions accessible while reading validated sentences. */
+#generationToolbar.preview-active{position:sticky;top:0;z-index:4;background:var(--paper);border-bottom:1px solid var(--line);padding:8px 0;}
+#generationToolbar.preview-active #generationActions{margin-top:0;}
+#generationActions button{flex:1 1 160px;min-width:0;font-variant-numeric:tabular-nums;}
+#generationMeter{display:block;width:100%;height:8px;margin:9px 0 4px;accent-color:var(--green);}
+#partialPanel{scroll-margin-top:130px;}
