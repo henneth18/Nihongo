@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), modes=['read','speak','translate'], names=['Luyện đọc','Luyện nói','Luyện dịch'], descs=['Đọc văn bản tiếng Nhật, tự hiểu nội dung rồi kiểm tra bản dịch.','Đọc thành tiếng và nhập vai trong hội thoại tiếng Nhật.','Dịch Việt → Nhật và Nhật → Việt, đối chiếu lời giải.'];
 const SCOPE='nihongo-pages-v1:'+location.pathname.replace(/index\.html$/,'').replace(/\/$/,'')+':';
-const KEY=SCOPE+'progress', APP_VERSION='1.2.27', DRAFT_KEY=SCOPE+'draft';
+const KEY=SCOPE+'progress', APP_VERSION='1.2.28', DRAFT_KEY=SCOPE+'draft';
 let backendReady=false, isCloud=false, docSupport=false;
 function validLesson(l){return !!l && l.pending!==true && Array.isArray(l.sentences) && l.sentences.length>0 && l.sentences.every(x=>x && typeof x.ja==='string' && x.ja.trim() && typeof x.vi==='string' && Array.isArray(x.grammar)) && Array.isArray(l.exercises);}
 function today(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -59,7 +59,7 @@ initDay(); const mode=()=>modes[state.step%3];
 let recoveredBroken=false;
 if(state.lesson&&!validLesson(state.lesson)){const broken=state.lesson;try{if(broken.sourceText&&!localStorage.getItem(DRAFT_KEY))localStorage.setItem(DRAFT_KEY,JSON.stringify({text:broken.sourceText}));localStorage.setItem('nihongo-recovery-v06',JSON.stringify(broken));}catch{}state.lesson=null;state.lessonStep=-1;state.revealed=false;recoveredBroken=true;save();}
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function ruby(s){return safe(s).replace(/\[([^\[\]|]+)\|([^\[\]|]+)\]/g,'<ruby>$1<rt>$2</rt></ruby>')}
+function ruby(s){return safe(FuriRules.correct(s)).replace(/\[([^\[\]|]+)\|([^\[\]|]+)\]/g,'<ruby>$1<rt>$2</rt></ruby>')}
 function plain(s){return String(s??'').replace(/\[([^\[\]|]+)\|([^\[\]|]+)\]/g,'$1')}
 function jp(s){return /[\u3040-\u30ff\u3400-\u9fff]/.test(s||'')}
 function fmt(n){return `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`}
