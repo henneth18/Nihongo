@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), modes=['read','speak','translate'], names=['Luyện đọc','Luyện nói','Luyện dịch'], descs=['Đọc văn bản tiếng Nhật, tự hiểu nội dung rồi kiểm tra bản dịch.','Đọc thành tiếng và nhập vai trong hội thoại tiếng Nhật.','Dịch Việt → Nhật và Nhật → Việt, đối chiếu lời giải.'];
 const SCOPE='nihongo-pages-v1:'+location.pathname.replace(/index\.html$/,'').replace(/\/$/,'')+':';
-const KEY=SCOPE+'progress', APP_VERSION='1.2.24', DRAFT_KEY=SCOPE+'draft';
+const KEY=SCOPE+'progress', APP_VERSION='1.2.25', DRAFT_KEY=SCOPE+'draft';
 let backendReady=false, isCloud=false, docSupport=false;
 function validLesson(l){return !!l && l.pending!==true && Array.isArray(l.sentences) && l.sentences.length>0 && l.sentences.every(x=>x && typeof x.ja==='string' && x.ja.trim() && typeof x.vi==='string' && Array.isArray(x.grammar)) && Array.isArray(l.exercises);}
 function today(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -187,7 +187,25 @@ window.addEventListener('pageshow',resetClockOnReturn);
 function renderStudy(){let i=state.step%3;$('dateLabel').textContent=date+'  ·  '+(state.studyMode==='free'?'TỰ CHỌN':'VÒNG '+(Math.floor(state.step/3)+1));$('modeTitle').textContent=names[i];$('modeDesc').textContent=descs[i];$('cycle').innerHTML=names.map((n,j)=>`<div class="step ${i===j?'current':''}"><span>0${j+1} · ${i===j?(state.days[date].choicePending?'CHỜ CHỌN':'HÔM NAY'):'CHU KỲ'}</span><strong>${n}</strong></div>`).join('');$('readControls').hidden=i!==0;const pending=state.days[date].choicePending===true;$('controls').hidden=pending||!!state.lesson;$('lesson').hidden=pending||!state.lesson;if(state.lesson&&!pending){try{if(!validLesson(state.lesson))throw Error('Bài học đã lưu không hợp lệ');renderLesson();}catch(e){running=false;$('controls').hidden=false;$('lesson').hidden=true;$('status').textContent='Không hiển thị được bài đã lưu: '+e.message;throw e;}ensureVocab(state.lesson)}timer()}
 function setView(v){if(v!==view&&typeof stopVocabVoice==='function')stopVocabVoice();timer();clockSample=null;view=v;document.querySelectorAll('.view').forEach(x=>x.hidden=x.id!==v);document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('pageTitle').textContent={study:'Bài học hôm nay',library:'Kho ngữ pháp',history:'Điểm danh',vocabulary:'Sổ từ mới',settings:'Cài đặt AI'}[v];if(v==='history')renderHistory();if(v==='library')renderLibrary();if(v==='vocabulary')renderNotebook();timer()}
 document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>setView(b.dataset.view));
-$('furigana').checked=state.furigana;document.body.classList.toggle('no-ruby',!state.furigana);$('furigana').onchange=()=>{state.furigana=$('furigana').checked;document.body.classList.toggle('no-ruby',!state.furigana);save()};
+// The floating control uses the existing persisted Furigana preference.
+const furiganaButton=$('furigana');
+let furiganaPeekTimer;
+function syncFuriganaButton(){
+  furiganaButton.setAttribute('aria-pressed',String(!!state.furigana));
+  document.body.classList.toggle('no-ruby',!state.furigana);
+}
+syncFuriganaButton();
+furiganaButton.onclick=(event)=>{
+  state.furigana=!state.furigana;
+  syncFuriganaButton();
+  save();
+  // A touch screen has no mouse hover. Briefly reveal the same checkbox after a tap.
+  if(event?.pointerType==='touch'||(typeof window.matchMedia==='function'&&window.matchMedia('(hover: none)').matches&&event?.detail>0)){
+    clearTimeout(furiganaPeekTimer);
+    furiganaButton.classList.add('touch-peek');
+    furiganaPeekTimer=setTimeout(()=>furiganaButton.classList.remove('touch-peek'),1400);
+  }
+};
 function setLesson(l){if(rollStudyDay()||state.days[date].choicePending)return;if(!validLesson(l))throw Error('AI chưa trả bài học đầy đủ. Văn bản nguồn vẫn được giữ.');const previous=state.lesson, previousStep=state.lessonStep, previousReveal=state.revealed,previousAnswers=answers,previousFeedback=state.feedback; l.vocabId=nextVocabId();state.lesson=l;state.lessonStep=state.step;state.revealed=false;answers={};state.feedback={};running=false;try{renderStudy();}catch(e){state.lesson=previous;state.lessonStep=previousStep;state.revealed=previousReveal;answers=previousAnswers;state.feedback=previousFeedback;running=false;save();renderStudy();throw Error('Không hiển thị được bài: '+e.message);}running=true;clockSample=null;save();timer();$('lesson').scrollIntoView({behavior:'smooth',block:'start'})}
 $('demo').onclick=()=>{let l=JSON.parse(JSON.stringify(DEMOS[mode()]));l.demo=true;setLesson(l)};
 // Keep the unfinished source independently from daily progress. Never store the API key here.

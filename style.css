@@ -46,3 +46,46 @@ button.playing,button.playing:hover{background:#a53b38;color:white;border-color:
 #generationActions button{flex:1 1 160px;min-width:0;font-variant-numeric:tabular-nums;}
 #generationMeter{display:block;width:100%;height:8px;margin:9px 0 4px;accent-color:var(--green);}
 #partialPanel{scroll-margin-top:130px;}
+
+/* Floating Furigana control: same neutral appearance in either state. */
+#furigana.furigana-fab {
+  position:fixed; right:calc(16px + env(safe-area-inset-right, 0px));
+  bottom:calc(18px + env(safe-area-inset-bottom, 0px)); z-index:30;
+  width:48px; height:48px; padding:0; border:1px solid var(--line);
+  border-radius:999px; background:var(--paper); color:var(--ink);
+  box-shadow:0 3px 16px #0002; display:flex; align-items:center;
+  justify-content:flex-end; overflow:hidden; white-space:nowrap;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  transition:width .18s ease, transform .12s ease;
+}
+.furigana-fab .furi-icon {
+  width:46px; height:46px; flex:0 0 46px; display:flex;
+  flex-direction:column; align-items:center; justify-content:center;
+  font-family:'Yu Gothic','Meiryo','Noto Sans JP',sans-serif; line-height:1;
+  pointer-events:none;
+}
+.furigana-fab .furi-icon small {font-size:10px; font-weight:600; margin-bottom:2px;}
+.furigana-fab .furi-icon span {font-size:21px; font-weight:650;}
+.furigana-fab .furi-details {
+  display:flex; align-items:center; gap:9px; flex:0 0 auto;
+  padding-left:14px; font-size:13px; visibility:hidden; opacity:0;
+  pointer-events:none; transition:opacity .12s ease;
+}
+.furigana-fab .furi-check {
+  display:grid; place-items:center; width:16px; height:16px;
+  border:1px solid var(--muted); border-radius:3px; font-size:12px; line-height:1;
+}
+#furigana[aria-pressed="true"] .furi-check::after {content:'✓';}
+@media (hover:hover) and (pointer:fine) {
+  #furigana.furigana-fab:hover {width:150px;}
+  #furigana:hover .furi-details {visibility:visible; opacity:1;}
+}
+#furigana.furigana-fab:focus-visible,#furigana.furigana-fab.touch-peek {width:150px;}
+#furigana:focus-visible .furi-details,#furigana.touch-peek .furi-details {visibility:visible; opacity:1;}
+#furigana.furigana-fab:active {transform:scale(.93);}
+/* Leave the bottom of the page reachable above the floating control. */
+main {padding-bottom:78px;}
+@media (prefers-reduced-motion:reduce) {
+  #furigana.furigana-fab,.furigana-fab .furi-details {transition:none;}
+  #furigana.furigana-fab:active {transform:none;}
+}
