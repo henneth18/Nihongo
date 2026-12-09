@@ -13,7 +13,7 @@ Sources:
 
 Merged dataset: CC BY-SA 4.0 International. https://creativecommons.org/licenses/by-sa/4.0/
 Licence text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
-Changes: normalize spelling and kana, retain applicable JMdict readings and POS codes, validate ruby concatenation, associate Bunchaway meaning at spelling level, mark single-reading matches as eligible for automatic gloss, retain ambiguous or unmatched meanings separately, group by initial character into 128 JSON shards. No English glosses were redistributed. No AI-generated new definitions. No author endorsement is implied. Retain these notices with redistribution.
+Changes: normalize spelling and kana, retain applicable JMdict readings and POS codes, validate ruby concatenation, associate Bunchaway meaning at spelling level, mark single-reading matches as eligible for automatic gloss, retain ambiguous or unmatched meanings separately, group by initial character into 128 JSON shards. Search extension: redistribution of selected English JMdict glosses for missing or ambiguous Vietnamese meanings, with a small explicitly translated set (search/curated.json); indexes for exact readings and Vietnamese meaning tokens. Source readings and original Vietnamese meanings are unchanged. No author endorsement is implied. Retain these notices with redistribution.
 
 MIT License (Doublevil repository)
 Copyright (c) 2025 Doublevil
