@@ -1,0 +1,34 @@
+Nihongo Loop – merged Japanese–Vietnamese dictionary dataset
+
+Sources:
+1. Bunchaway, Từ điển Nhật–Việt, user-supplied final.csv.
+   https://github.com/bunchaway/tu-dien-nhat-viet
+   Creative Commons Attribution-ShareAlike 4.0 International.
+2. JMdict, copyright James William BREEN and the Electronic Dictionary Research and Development Group (EDRDG). The JMdict data is used in conformance with the Group's licence: https://www.edrdg.org/edrdg/licence.html
+   JSON conversion: scriptin/jmdict-simplified (jmdict-eng-3.6.2.json; dictionary date 2026-12-07).
+   https://github.com/scriptin/jmdict-simplified
+3. JmdictFurigana, by Doublevil, user-supplied JmdictFurigana.json.
+   https://github.com/Doublevil/JmdictFurigana
+   Derived from JMdict. Repository software licence: MIT (notice below).
+
+Merged dataset: CC BY-SA 4.0 International. https://creativecommons.org/licenses/by-sa/4.0/
+Licence text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+Changes: normalize spelling and kana, retain applicable JMdict readings and POS codes, validate ruby concatenation, associate Bunchaway meaning at spelling level, mark single-reading matches as eligible for automatic gloss, retain ambiguous or unmatched meanings separately, group by initial character into 128 JSON shards. No English glosses were redistributed. No AI-generated new definitions. No author endorsement is implied. Retain these notices with redistribution.
+
+MIT License (Doublevil repository)
+Copyright (c) 2025 Doublevil
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
