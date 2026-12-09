@@ -1,46 +1,51 @@
-/* Theme preference is independent of progress, API and library data. */
+/* Independent custom theme. No learning state is modified. */
 (()=>{'use strict';
  const key='nihongo-pages-v1:'+location.pathname.replace(/index\.html$/,'').replace(/\/$/,'')+':theme';
- let theme='light';try{if(localStorage.getItem(key)==='dark')theme='dark';}catch{}
-
- const paletteKey=key+':palette-v1';
- const valid=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
- let color=null;try{const saved=localStorage.getItem(paletteKey);if(valid(saved))color=saved.toLowerCase();}catch{}
+ const customKey=key+':custom-v2',oldKey=key+':palette-v1';
  const root=document.documentElement;
+ const valid=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
  const rgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
- const mix=(a,b,t)=>'#'+rgb(a).map((v,i)=>Math.round(v*(1-t)+rgb(b)[i]*t).toString(16).padStart(2,'0')).join('');
+ const hex=v=>'#'+v.map(x=>Math.round(x).toString(16).padStart(2,'0')).join('');
+ const mix=(a,b,t)=>hex(rgb(a).map((v,i)=>v*(1-t)+rgb(b)[i]*t));
  const lum=c=>rgb(c).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0);
  const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
- function readable(c,bg,target,ratio=4.5){for(let i=0;i<=100;i++){const x=mix(c,target,i/100);if(contrast(x,bg)>=ratio)return x;}return target;}
- const props=['bg','paper','ink','muted','green','dark','line','sage','palette-action','palette-hover','palette-hero-end','palette-soft','palette-focus','palette-ruby'];
- function renderPalette(){
-   if(!color){delete root.dataset.palette;props.forEach(k=>root.style.removeProperty('--'+k));}
-   else{
-     root.dataset.palette='custom';const dark=theme==='dark';
-     const bg=mix(dark?'#14171b':'#f7f7f7',color,dark?.12:.045),paper=mix(dark?'#22262b':'#ffffff',color,dark?.14:.025);
-     const sage=mix(paper,color,dark?.25:.12),soft=mix(paper,bg,.55);
-     const green=readable(color,sage,dark?'#ffffff':'#000000',5);
-     const action=readable(color,'#ffffff','#000000',5),hover=mix(action,'#000000',.16);
-     const ink=dark?mix('#f3f5f7',color,.07):mix('#20242a',color,.12);
-     const muted=readable(mix(ink,paper,.35),paper,dark?'#ffffff':'#000000',4.5);
-     const values={bg,paper,ink,muted,green,dark:readable(green,sage,dark?'#ffffff':'#000000',6),line:mix(paper,color,dark?.36:.20),sage,'palette-action':action,'palette-hover':hover,'palette-hero-end':action,'palette-soft':soft,'palette-focus':green,'palette-ruby':readable(green,soft,dark?'#ffffff':'#000000',4.5)};
+ const best=bg=>contrast('#ffffff',bg)>contrast('#000000',bg)?'#ffffff':'#000000';
+ const defaults=mode=>mode==='dark'?{bg:'#141b19',paper:'#202b27',ink:'#e4eee8',accent:'#28684f'}:{bg:'#f6f7f3',paper:'#ffffff',ink:'#202c28',accent:'#27654f'};
+ let normal='light',active=false,colors=null;
+ try{if(localStorage.getItem(key)==='dark')normal='dark';const data=JSON.parse(localStorage.getItem(customKey)||'null');if(data&&['bg','paper','ink','accent'].every(k=>valid(data.colors?.[k]))){colors=data.colors;active=data.active===true;}else{const old=localStorage.getItem(oldKey);if(valid(old)){const d=normal==='dark';colors={bg:mix(d?'#14171b':'#f7f7f7',old,d?.12:.045),paper:mix(d?'#22262b':'#ffffff',old,d?.14:.025),ink:d?mix('#f3f5f7',old,.07):mix('#20242a',old,.12),accent:old};active=true;}}}catch{}
+ const fields=['bg','paper','ink','accent'];
+ const props=['bg','paper','ink','muted','green','dark','line','sage','accent','custom-soft','custom-action','custom-action-ink','custom-hover','custom-hover-ink','custom-ruby','custom-hero','custom-hero-end','custom-danger','custom-danger-bg','custom-danger-ink','custom-danger-line','custom-scheme'];
+ function save(){try{localStorage.setItem(key,normal);if(colors)localStorage.setItem(customKey,JSON.stringify({active,colors}));localStorage.removeItem(oldKey);}catch{}}
+ // Blend with a neutral of the surface's brightness, not another hue.
+ // This preserves the selected text hue while producing less prominent shades.
+ function shade(ink,surface,amount,min=4.5){const gray=hex(Array(3).fill(Math.round(rgb(surface).reduce((s,v,i)=>s+v*[.2126,.7152,.0722][i],0))));for(let i=100;i>=0;i--){const c=mix(ink,gray,amount*i/100);if(contrast(c,surface)>=min)return c;}return ink;}
+ const readable=(c,bg)=>contrast(c,bg)>=4.5?c:best(bg);
+ function render(){
+   root.dataset.theme=active?'custom':normal;
+   if(active){const {bg,paper,ink,accent}=colors;
+     const sage=mix(paper,accent,.13),soft=mix(paper,bg,.35),hero=mix(paper,accent,.10),heroEnd=mix(paper,accent,.20),hover=mix(accent,best(accent)==='#ffffff'?'#000000':'#ffffff',.12);
+     const danger=lum(paper)<.35?'#ffb1ac':'#a53b38',dangerBg=mix(paper,danger,.12),dangerAction='#a53b38';
+     const values={bg,paper,ink,muted:shade(ink,paper,.33),green:ink,dark:ink,line:mix(paper,ink,.24),sage,accent,'custom-soft':soft,'custom-action':accent,'custom-action-ink':readable(ink,accent),'custom-hover':hover,'custom-hover-ink':readable(ink,hover),'custom-ruby':shade(ink,soft,.18),'custom-hero':hero,'custom-hero-end':heroEnd,'custom-danger':readable(danger,paper),'custom-danger-bg':dangerBg,'custom-danger-ink':readable('#ffffff',dangerAction),'custom-danger-line':mix(paper,danger,.55),'custom-scheme':lum(bg)<.35?'dark':'light'};
      for(const [k,v] of Object.entries(values))root.style.setProperty('--'+k,v);
-   }
-   const input=document.getElementById('paletteCustom');if(!input)return;
-   input.value=color||'#27654f';document.getElementById('paletteHex').textContent=(color||'#27654f').toUpperCase();
-   document.querySelectorAll('.palette-swatch').forEach(b=>b.setAttribute('aria-pressed',String(color===b.dataset.color)));
+   }else props.forEach(k=>root.style.removeProperty('--'+k));
+   const toggle=document.getElementById('themeToggle');if(!toggle)return;
+   toggle.hidden=active;toggle.setAttribute('aria-pressed',String(normal==='dark'));toggle.setAttribute('aria-label',normal==='dark'?'Bật chế độ sáng':'Bật chế độ tối');document.getElementById('themeIcon').textContent=normal==='dark'?'☀':'☾';document.getElementById('themeLabel').textContent=normal==='dark'?'Chế độ sáng':'Chế độ tối';
+   document.getElementById('paletteToggle').setAttribute('data-active',String(active));
+   const c=colors||defaults(normal);for(const k of fields){document.getElementById('custom-'+k).value=c[k];document.getElementById('hex-'+k).textContent=c[k].toUpperCase();}
+   document.getElementById('paletteMode').textContent=active?'Đang dùng giao diện tùy chỉnh':'Đang dùng giao diện '+(normal==='dark'?'tối':'sáng');
+   document.getElementById('paletteApply').hidden=active;document.getElementById('paletteExit').hidden=!active;
+   const warning=document.getElementById('paletteWarning');warning.hidden=!active||[c.bg,c.paper,mix(c.paper,c.accent,.13),mix(c.paper,c.accent,.20)].every(s=>contrast(c.ink,s)>=4.5);
  }
- function setColor(c){if(c!==null&&!valid(c))return;color=c===null?null:c.toLowerCase();try{if(color)localStorage.setItem(paletteKey,color);else localStorage.removeItem(paletteKey);}catch{}renderPalette();}
-
- function render(){renderPalette();document.documentElement.dataset.theme=theme;const b=document.getElementById('themeToggle');if(!b)return;const dark=theme==='dark';b.setAttribute('aria-pressed',String(dark));b.setAttribute('aria-label',dark?'Bật chế độ sáng':'Bật chế độ tối');document.getElementById('themeIcon').textContent=dark?'☀':'☾';document.getElementById('themeLabel').textContent=dark?'Chế độ sáng':'Chế độ tối';}
- render();document.addEventListener('DOMContentLoaded',()=>{render();const toggle=document.getElementById('paletteToggle'),panel=document.getElementById('palettePanel');
+ function apply(){colors=colors||defaults(normal);active=true;save();render();}
+ render();document.addEventListener('DOMContentLoaded',()=>{render();if(active)save();const toggle=document.getElementById('paletteToggle'),panel=document.getElementById('palettePanel');
  function show(open,focus=false){panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(focus)toggle.focus();}
- toggle.addEventListener('click',()=>show(panel.hidden));
- document.getElementById('paletteClose').addEventListener('click',()=>show(false,true));
- document.querySelectorAll('.palette-swatch').forEach(b=>b.addEventListener('click',()=>setColor(b.dataset.color)));
- const custom=document.getElementById('paletteCustom');custom.addEventListener('input',()=>setColor(custom.value));custom.addEventListener('change',()=>setColor(custom.value));
- document.getElementById('paletteReset').addEventListener('click',()=>setColor(null));
+ toggle.addEventListener('click',()=>show(panel.hidden));document.getElementById('paletteClose').addEventListener('click',()=>show(false,true));
+ for(const k of fields){const input=document.getElementById('custom-'+k);const update=()=>{if(!valid(input.value))return;colors={...(colors||defaults(normal)),[k]:input.value};apply();};input.addEventListener('input',update);input.addEventListener('change',update);}
+ document.getElementById('paletteApply').addEventListener('click',apply);
+ document.getElementById('paletteExit').addEventListener('click',()=>{active=false;save();render();});
+ document.getElementById('paletteReset').addEventListener('click',()=>{colors=defaults(normal);apply();});
  document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!toggle.contains(e.target))show(false);});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();show(false,true);}});
- document.getElementById('themeToggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';render();try{localStorage.setItem(key,theme);}catch{}});});
+ document.getElementById('themeToggle').addEventListener('click',()=>{if(active)return;normal=normal==='dark'?'light':'dark';save();render();});
+ });
 })();
