@@ -89,3 +89,6 @@ main {padding-bottom:78px;}
   #furigana.furigana-fab,.furigana-fab .furi-details {transition:none;}
   #furigana.furigana-fab:active {transform:none;}
 }
+
+/* Dictionary search — layout follows the existing theme. */
+.dict-search-form{margin:14px 0}.dict-search-bar{display:flex;gap:8px;align-items:stretch}.dict-search-bar input{min-width:0;flex:1}.dict-search-bar button{flex:none}.dict-head,.dict-reading-line,.dict-pager{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.dict-head{justify-content:space-between}.dict-word{font-size:30px;margin:0;overflow-wrap:anywhere}.dict-reading,.dict-common{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:10px}.dict-ruby{font-size:22px}.dict-kana{font-size:17px}.dict-meaning,.dict-english{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.dict-english{font-size:14px;color:var(--muted)}.dict-pager{justify-content:center;margin:20px 0}.dict-pager[hidden]{display:none}.dict-source{margin-top:20px;font-size:12px}.dict-source a{color:inherit}.dict-result{overflow-wrap:anywhere}
