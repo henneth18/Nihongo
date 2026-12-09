@@ -1,6 +1,6 @@
 'use strict';
 // UI is separate from the user's grammar / known-word import.
-function dictionaryStatus(){const s=JaViDictionary.status();$('dictionaryStatus').textContent=s.message+(s.license?' · '+s.license:'');$('dictionaryExport').disabled=!s.count;}
+function dictionaryStatus(){const s=JaViDictionary.status();$('dictionaryStatus').textContent=s.message+(s.license?' · '+s.license:'');$('dictionaryExport').disabled=!s.localCount;}
 let dictionaryText='',dictionaryName='';
 function dictionaryPreview(){const sep=$('dictionaryDelimiter').value==='tab'?'\t':$('dictionaryDelimiter').value,rows=JaViDictionary.csv(dictionaryText,sep,6);const n=Math.min(100,Math.max(0,...rows.map(r=>r.length)));if(n<2)throw Error('Không tìm thấy ít nhất hai cột. Chọn dấu phân cách khác.');
  for(const [id,optional] of [['dictionaryWord',false],['dictionaryReading',true],['dictionaryMeaning',false]]){const el=$(id);el.replaceChildren();if(optional)el.add(new Option('Không có cột cách đọc','-1'));else el.add(new Option('Chọn cột','-1'));for(let i=0;i<n;i++)el.add(new Option(`${i+1}: ${(rows[0]?.[i]||'').slice(0,80)}`,String(i)));}
