@@ -92,3 +92,17 @@ main {padding-bottom:78px;}
 
 /* Dictionary search — layout follows the existing theme. */
 .dict-search-form{margin:14px 0}.dict-search-bar{display:flex;gap:8px;align-items:stretch}.dict-search-bar input{min-width:0;flex:1}.dict-search-bar button{flex:none}.dict-head,.dict-reading-line,.dict-pager{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.dict-head{justify-content:space-between}.dict-word{font-size:30px;margin:0;overflow-wrap:anywhere}.dict-reading,.dict-common{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:10px}.dict-ruby{font-size:22px}.dict-kana{font-size:17px}.dict-meaning,.dict-english{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}.dict-english{font-size:14px;color:var(--muted)}.dict-pager{justify-content:center;margin:20px 0}.dict-pager[hidden]{display:none}.dict-source{margin-top:20px;font-size:12px}.dict-source a{color:inherit}.dict-result{overflow-wrap:anywhere}
+
+/* Notebook bulk-delete confirmation (light/dark). */
+.notebook-delete{color:#a52b32;background:var(--paper);border:1px solid #c56b70;white-space:nowrap}
+.notebook-delete:not(:disabled):hover{background:#fce9e9}
+.notebook-delete:disabled{cursor:default}
+.notebook-delete-dialog{width:min(460px,calc(100% - 32px));max-height:calc(100% - 32px);overflow:auto;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 15px 60px #0004}
+.notebook-delete-dialog::backdrop{background:#0007}
+.notebook-delete-dialog p{margin:8px 0}
+.notebook-delete-warning{color:#a52b32;font-weight:600}
+.notebook-delete-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:20px}
+.notebook-delete-solid{background:#a52b32;color:#fff}
+.notebook-delete-solid:hover{background:#85212a}
+[data-theme="dark"] .notebook-delete,[data-theme="dark"] .notebook-delete-warning{color:#ffb6b9}
+[data-theme="dark"] .notebook-delete:not(:disabled):hover{background:#4e252a}
