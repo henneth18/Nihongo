@@ -203,3 +203,10 @@ mark.form-hl{background:var(--sage);color:var(--green);font-weight:700;border-ra
 .gv-item{font-weight:650}.gv-item.slot{font-weight:500}.gv-plus{color:var(--muted)}
 .gv-example{margin:10px 0;padding:2px 0 2px 14px;border-left:3px solid var(--line)}.gv-example .jp{font-size:18px;line-height:1.9}.gv-example p{margin:0;color:var(--muted)}
 .libraryitem .gv-raw{margin-top:10px}.libraryitem .gv-raw summary{font-size:12px;font-weight:500;color:var(--muted)}
+
+/* Tab Đồng bộ */
+.sync-row{display:flex;gap:8px}.sync-row input{flex:1;min-width:0}.sync-help{margin-top:16px}.sync-help ol,.sync-list{margin:8px 0 0;padding-left:22px}.sync-help li,.sync-list li{margin:6px 0}
+.sync-card{display:flex;align-items:center;gap:12px;margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow-wrap:anywhere}.sync-card a{color:var(--ink)}
+.sync-dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--muted)}.sync-dot.ok{background:var(--green)}.sync-dot.bad{background:#c9625e}.sync-dot.busy{background:var(--accent)}
+#sync .sync-row,#syncOn .row{margin-top:8px;align-items:stretch}#sync .sync-row input,#sync .sync-row button,#syncOn .row button{margin:0}#syncStatus{margin:12px 0}#syncStatus:empty{margin:0}#sync .settings>.muted,.sync-list+.muted{margin-top:12px}#syncStatus.sync-bad{color:#c9625e}
+@media(max-width:760px){.sync-row{flex-direction:column}}

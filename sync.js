@@ -1,0 +1,147 @@
+'use strict';
+// Đồng bộ nhiều thiết bị qua một thư mục Google Drive mở quyền chỉnh sửa. Người dùng chỉ dán link thư mục.
+// Không gửi: API key, cấu hình AI, bản nháp, cache tin tức, từ điển nhập riêng, giao diện.
+const DriveSync=(()=>{
+ const endpoint=typeof SYNC_ENDPOINT==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(SYNC_ENDPOINT)?SYNC_ENDPOINT:'';
+ const LINK=SCOPE+'sync',DRILL=SCOPE+'grammar-drill-v1',DOCS=['progress','library'],PUSH_MS=180000,PULL_MS=300000;
+ const el=id=>document.getElementById(id),clone=x=>JSON.parse(JSON.stringify(x));
+ const MESSAGES={
+  BAD_FOLDER:'Link chưa đúng. Hãy dán link của một thư mục Google Drive (có dạng drive.google.com/drive/folders/…).',
+  NOT_FOUND:'Không mở được thư mục. Kiểm tra lại link và quyền "Bất kỳ ai có đường liên kết".',
+  NOT_SHARED:'Thư mục đang ở chế độ riêng tư. Hãy đổi thành "Bất kỳ ai có đường liên kết" và chọn "Người chỉnh sửa".',
+  READ_ONLY:'Thư mục mới cho phép xem. Hãy đổi quyền của đường liên kết thành "Người chỉnh sửa".',
+  BAD_FILE:'File đồng bộ trong thư mục bị hỏng hoặc đã bị sửa tay. Dữ liệu trên máy này vẫn nguyên vẹn. Có thể lấy lại bản cũ trong thư mục nihongo-loop-backup.',
+  BUSY:'Máy chủ đồng bộ đang bận. App sẽ thử lại sau.',CONFLICT:'Thiết bị khác đang lưu cùng lúc. App sẽ thử lại sau.',
+  WAIT:'Đang tạo hoặc phân tích bài. App sẽ đồng bộ khi xong.',SERVER:'Máy chủ đồng bộ gặp lỗi. Thử lại sau ít phút.',OFFLINE:'Không kết nối được. Dữ liệu vẫn lưu trên máy này và sẽ đồng bộ khi có mạng.'
+ };
+ const fail=code=>Object.assign(Error(MESSAGES[code]||MESSAGES.SERVER),{code});
+ let link=null,running=null,otherTab=false,message='',bad=false,lastTry=0;
+ try{const x=JSON.parse(localStorage.getItem(LINK)||'null');if(x&&typeof x.folder==='string')link=x;}catch{}
+ const saveLink=()=>link?localStorage.setItem(LINK,JSON.stringify(link)):localStorage.removeItem(LINK);
+
+ let dbp;
+ const db=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open('nihongo-sync:'+location.pathname.replace(/index\.html$/,'').replace(/\/$/,''),1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+ const get=async k=>{const d=await db();return new Promise((ok,no)=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});};
+ const put=async entries=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('kv','readwrite'),s=t.objectStore('kv');for(const [k,v] of Object.entries(entries))v===undefined?s.delete(k):s.put(v,k);t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error||Error('Không lưu được dữ liệu đồng bộ.'));});};
+ const forget=()=>put(Object.fromEntries(DOCS.flatMap(k=>[['base:'+k,undefined],['pending:'+k,undefined]])));
+
+ function parseFolder(text){
+  const s=String(text||'').trim();if(/^[\w-]{20,120}$/.test(s))return {folder:s};
+  let u;try{u=new URL(s);}catch{throw fail('BAD_FOLDER');}
+  if(!/(^|\.)drive\.google\.com$/.test(u.hostname))throw fail('BAD_FOLDER');
+  const id=u.pathname.match(/\/folders\/([\w-]{10,120})/)?.[1]||(/\/open$/.test(u.pathname)?u.searchParams.get('id'):'');if(!id||!/^[\w-]{10,120}$/.test(id))throw fail('BAD_FOLDER');
+  const key=u.searchParams.get('resourcekey');return key?{folder:id,resourceKey:key}:{folder:id};
+ }
+ async function call(target,body){
+  let r;try{r=await fetch(endpoint,{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({folder:target.folder,resourceKey:target.resourceKey,...body}),signal:AbortSignal.timeout(60000)});}catch{throw fail('OFFLINE');}
+  let x;try{x=await r.json();}catch{throw fail('SERVER');}
+  if(!x?.ok)throw fail(MESSAGES[x?.code]?x.code:'SERVER');return x;
+ }
+
+ // Ngày hôm nay do app tự tạo lúc mở, chưa học và chưa chọn gì: để máy kia quyết định.
+ const bare=d=>{const {dailyFocus,...x}=d||{};return x;};
+ function untouchedToday(base){
+  const t=today(),d=state.days[t];if(!d||dayMilliseconds(d)||base?.progress?.days?.[t]||state.lesson&&state.lessonStep===state.step)return false;
+  const prev=Object.keys(state.days).filter(x=>x<t).sort().pop();return SyncMerge.eq(bare(d),bare(nextDayRecord(prev?state.days[prev]:null,state.studyMode)));
+ }
+ async function snapshot(){
+  const lib=await LocalEngine.loadLib();save();
+  const {furigana,...progress}=clone(state);let drill={};try{drill=JSON.parse(localStorage.getItem(DRILL)||'{}')||{};}catch{}
+  return {progress:{progress,drill:{history:{},counts:{},...drill}},library:clone({format:'nihongo-library-v1',grammar:lib.grammar,known_vocab:lib.known_vocab,sources:lib.sources||[],imports:lib.imports||[]})};
+ }
+ const busy=()=>!canChangeToday()||GrammarDrill.busy();
+ const typing=()=>{const a=document.activeElement;return !!a&&!a.closest('#sync')&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&!['radio','checkbox','button'].includes(a.type);};
+
+ async function applyDocs(next){
+  if(next.progress){
+   const before={step:state.step,lesson:state.lesson};
+   state=upgradeState({...next.progress.progress,furigana:state.furigana});answers=state.answers;localStorage.setItem(DRILL,JSON.stringify(next.progress.drill));
+   initDay();if(state.step!==before.step||!SyncMerge.eq(state.lesson,before.lesson)){pauseStudy();}
+   GrammarDrill.reload();
+  }
+  if(next.library)await LocalEngine.replaceLibrary(next.library);
+  await loadLibrary();chooseFocus();renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]||(mode()==='read'?$('topic').value:'');
+  if(next.library&&state.lesson)ensureVocab(state.lesson,true);
+  if(view==='history')renderHistory();if(view==='vocabulary')renderNotebook();if(view==='library')renderLibrary();
+ }
+
+ async function run(auto){
+  for(let attempt=0;attempt<4;attempt++){
+   const base={},pending={};for(const k of DOCS){base[k]=await get('base:'+k);pending[k]=await get('pending:'+k);}
+   const target=link,remote=await call(target,{action:'read',have:Object.fromEntries(DOCS.map(k=>[k,pending[k]?.rev||base[k]?.rev]))});
+   // Lần ghi trước đã tới nơi nhưng mất phản hồi (kể cả khi máy khác đã lưu tiếp lên trên): nhận nó làm mốc, tránh cộng hai lần.
+   const chain=k=>[remote.files[k]?.rev,...(Array.isArray(remote.files[k]?.lineage)?remote.files[k].lineage:[])];
+   for(const k of DOCS)if(pending[k]&&chain(k).includes(pending[k].rev)){base[k]=pending[k];await put({['base:'+k]:base[k],['pending:'+k]:undefined});}
+   const need=DOCS.filter(k=>remote.files[k]?.same&&remote.files[k].rev!==base[k]?.rev);if(need.length)throw fail('SERVER');
+   if(link!==target)return;if(busy())throw fail('WAIT');
+   const local=await snapshot(),next={},bases={};
+   for(const k of DOCS){
+    const f=remote.files[k];if(!f){bases['base:'+k]=undefined;continue;}
+    const data=f.same?base[k].data:SyncMerge[k==='progress'?'cleanProgress':'cleanLibrary'](f.data),b=base[k]?.data;
+    const mine=local[k];if(k==='progress'&&untouchedToday(b)&&!SyncMerge.eq(data,b))delete mine.progress.days[today()];
+    const merged=SyncMerge[k](b,mine,data);if(!SyncMerge.eq(merged,local[k]))next[k]=merged;
+    bases['base:'+k]={rev:f.rev,data,lineage:chain(k).slice(1)};
+   }
+   if(Object.keys(next).length){if(auto&&typing())throw fail('WAIT');await applyDocs(next);}
+   await put({...bases,...Object.fromEntries(DOCS.map(k=>['pending:'+k,undefined]))});
+   const now=await snapshot(),files={},sent={};
+   for(const k of DOCS){const b=bases['base:'+k];if(b&&SyncMerge.eq(b.data,now[k]))continue;const rev=crypto.randomUUID();const lineage=b?[b.rev,...b.lineage].slice(0,200):[];files[k]={base:b?.rev||null,rev,lineage,data:now[k],device:link.device};sent[k]={rev,data:now[k],lineage};}
+   if(Object.keys(files).length){
+    await put(Object.fromEntries(Object.entries(sent).map(([k,v])=>['pending:'+k,v])));
+    try{await call(target,{action:'write',files});}catch(e){if(e.code==='CONFLICT'){await new Promise(r=>setTimeout(r,300+Math.random()*900));continue;}throw e;}
+    await put(Object.fromEntries(Object.entries(sent).flatMap(([k,v])=>[['base:'+k,v],['pending:'+k,undefined]])));
+   }
+   if(link===target){link.name=remote.name||link.name;link.last=Date.now();saveLink();}
+   return;
+  }
+  throw fail('CONFLICT');
+ }
+ function sync(auto=false){
+  if(!link||!endpoint)return Promise.resolve();if(otherTab){message='App đang mở ở tab khác. Tab đó phụ trách đồng bộ; muốn dùng tab này, hãy đóng tab kia rồi tải lại trang.';bad=false;render();return Promise.resolve();}
+  if(running)return running;lastTry=Date.now();message='Đang đồng bộ…';bad=false;
+  running=(async()=>{try{await run(auto);message='';}catch(e){if(!e.code)console.error(e);message=e.code?e.message:'Không đồng bộ được: '+e.message;bad=!['WAIT','BUSY','CONFLICT','OFFLINE'].includes(e.code);}finally{running=null;render();}})();
+  render();return running;
+ }
+ async function changed(){if(!link)return false;const s=await snapshot();for(const k of DOCS){const b=await get('base:'+k);if(!b||!SyncMerge.eq(b.data,s[k]))return true;}return false;}
+
+ async function connect(){
+  const button=el('syncConnect');button.disabled=true;message='Đang kiểm tra thư mục…';bad=false;note();
+  try{
+   const target=parseFolder(el('syncUrl').value),seen=await call(target,{action:'read',have:{}}),file=seen.files.progress;
+   if(busy())throw fail('WAIT');
+   if(file){
+    const p=SyncMerge.cleanProgress(file.data).progress,when=new Date(file.savedAt),n=x=>Object.keys(x||{}).length;
+    if(!confirm(`Thư mục "${seen.name}" đã có dữ liệu học: ${n(p.days)} ngày, ${n(p.newVocab)} từ trong sổ${Number.isNaN(+when)?'':', lưu lần cuối '+when.toLocaleString('vi-VN')}.\n\nGộp với dữ liệu trên máy này? Nếu đây không phải dữ liệu của bạn, hãy bấm Hủy.`)){message='Đã hủy kết nối.';return;}
+   }
+   await forget();await put({backup:{at:Date.now(),docs:await snapshot()}});
+   link={...target,name:seen.name,device:deviceName(),last:0};saveLink();message='';render();await sync();
+  }catch(e){message=e.message;bad=true;}finally{button.disabled=false;note();}
+ }
+ async function disconnect(){if(!confirm('Ngắt đồng bộ trên máy này? Dữ liệu trên máy và trên Drive đều được giữ nguyên.'))return;if(running)await running;link=null;saveLink();await forget();message='Đã ngắt kết nối trên máy này.';bad=false;render();}
+ async function restore(){
+  const b=await get('backup');if(!b)return;if(!confirm(`Đưa máy này về dữ liệu trước khi kết nối (${new Date(b.at).toLocaleString('vi-VN')})? Đồng bộ trên máy này sẽ ngắt; dữ liệu trên Drive không đổi.`))return;
+  if(running)await running;if(busy()){message=MESSAGES.WAIT;render();return;}
+  link=null;saveLink();await forget();await applyDocs(clone(b.docs));message='Đã khôi phục dữ liệu trước khi kết nối.';bad=false;render();
+ }
+ function deviceName(){const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Thiết bị';}
+ const url=()=>'https://drive.google.com/drive/folders/'+link.folder+(link.resourceKey?'?resourcekey='+encodeURIComponent(link.resourceKey):'');
+ function note(){const s=el('syncStatus');s.textContent=message;s.classList.toggle('sync-bad',bad);}
+ async function render(){
+  el('syncOff').hidden=!!endpoint;el('syncSetup').hidden=!endpoint||!!link;el('syncOn').hidden=!endpoint||!link;
+  if(link){el('syncFolder').textContent=link.name||'Thư mục Google Drive';el('syncOpen').href=url();el('syncLast').textContent=link.last?'Đồng bộ lần cuối: '+new Date(link.last).toLocaleString('vi-VN'):'Chưa đồng bộ lần nào';el('syncDot').className='sync-dot'+(running?' busy':bad?' bad':link.last?' ok':'');el('syncNow').disabled=!!running;}
+  note();let b=null;try{b=await get('backup');}catch{}el('syncRestore').hidden=!b||!endpoint;
+ }
+ el('syncConnect').onclick=connect;el('syncUrl').onkeydown=e=>{if(e.key==='Enter')connect();};
+ el('syncNow').onclick=()=>sync();el('syncDisconnect').onclick=disconnect;el('syncRestore').onclick=restore;
+ el('syncCopy').onclick=async()=>{try{await navigator.clipboard.writeText(url());message='Đã sao chép link. Dán link này vào tab Đồng bộ trên thiết bị khác.';}catch{message=url();}bad=false;note();};
+ render();
+ if(endpoint){
+  // Chỉ một tab được đồng bộ, vì mỗi tab giữ tiến độ riêng trong bộ nhớ.
+  const start=()=>{setTimeout(()=>sync(true),1200);
+   setInterval(async()=>{if(!link||document.hidden||running)return;const since=Date.now()-lastTry;if(since>=PULL_MS||since>=PUSH_MS&&await changed())sync(true);},30000);
+   document.addEventListener('visibilitychange',async()=>{if(!link||running)return;if(document.hidden){if(await changed())sync(true);}else if(Date.now()-lastTry>60000)sync(true);});
+   window.addEventListener('online',()=>sync(true));};
+  if(navigator.locks)navigator.locks.request('nihongo-sync:'+SCOPE,{ifAvailable:true},lock=>{if(!lock){otherTab=true;if(link)sync(true);return;}start();return new Promise(()=>{});});else start();
+ }
+ return {sync,parseFolder,changed,get linked(){return !!link;}};
+})();

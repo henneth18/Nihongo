@@ -120,5 +120,5 @@ const GrammarDrill=(()=>{
  LocalEngine.loadLib().then(l=>{grammar=Array.isArray(l?.grammar)?l.grammar:[];render();}).catch(()=>render());
  document.querySelector('.nav[data-view="grammarPractice"]')?.addEventListener('click',()=>{LocalEngine.loadLib().then(l=>{grammar=Array.isArray(l?.grammar)?l.grammar:[];render();}).catch(()=>render());});
  render();
- return {render,generate,normalize,pickTargets};
+ return {render,generate,normalize,pickTargets,busy:()=>busy,reload:()=>{data=load();if(data.date!==day())fresh();render();}};
 })();
