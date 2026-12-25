@@ -225,3 +225,31 @@ mark.form-hl{background:var(--sage);color:var(--green);font-weight:700;border-ra
 /* Thanh bài đang làm dở */
 .resume-bar{margin-bottom:16px;padding:2px 18px;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;background:var(--paper)}.resume-bar[hidden]{display:none}
 .resume-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 0}.resume-row+.resume-row{border-top:1px solid var(--line)}.resume-row p{margin:0;flex:1 1 220px;overflow-wrap:anywhere}.resume-actions{display:flex;flex-wrap:wrap;gap:8px}.resume-actions button{margin:0;padding-inline:13px}
+
+/* Màn hình rộng (từ 1700px): dùng hết chiều ngang và chia cột để dòng chữ không quá dài */
+@media(min-width:1700px){
+main{max-width:3000px;padding-right:88px}
+#study{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 1fr;column-gap:16px;align-items:stretch}
+#study>*{grid-column:1/-1}
+#study>.hero{grid-column:1;grid-row:2/4;margin-bottom:16px}#study>.cycle{grid-column:2;grid-row:2;margin:0 0 16px}#study>.study-policy{grid-column:2;grid-row:3}#study>.resume-bar{grid-row:1}#skillChoice{grid-row:4}#controls{grid-row:5}#lesson{grid-row:6}
+#readControls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto 1fr;column-gap:24px}#readControls>*{grid-column:2}#readControls>.news-panel{grid-column:1;grid-row:1/4;margin:0;align-content:start}#readControls>.reading-file-head{margin-top:0}#sourceText{min-height:220px}
+#partialDetails{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
+/* Chưa xem giải thích: bài bên trái, bài tập và nút bên phải */
+#lesson>.panel:first-child{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);grid-template-rows:repeat(8,auto) 1fr;column-gap:32px}
+#lesson>.panel:first-child>*{grid-column:1/-1}#lesson>.panel:first-child>.sectionhead{grid-row:1}#sourceLink{grid-row:2}#intro{grid-row:3}#lessonGrammarPanel{grid-row:4}#ojadStatus{grid-row:5}
+#lesson>.panel>#passage{grid-column:1;grid-row:6/10}#lesson>.panel>#readingRubyTools{grid-column:2;grid-row:6}#lesson>.panel>#exercises{grid-column:2;grid-row:7}#lesson>.panel>.row{grid-column:2;grid-row:8}#lesson>.panel>#reanalyzeStatus{grid-column:2;grid-row:9}
+#exercises>.ex:first-child{border-top:0}#lesson>.panel>#passage:empty~*{grid-column:1/-1}#passage:empty~#exercises{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}
+/* Đang xem giải thích: bài đọc đứng yên bên trái, giải thích cuộn bên phải */
+#lesson:has(>#analysis:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}
+#lesson:has(>#analysis:not([hidden]))>.panel:first-child{display:block;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;overscroll-behavior:auto}
+#lessonVocab{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}#lessonVocab>:not(.wordcard){grid-column:1/-1}#lessonVocab .wordcard{margin:0}
+/* Các tab khác */
+#library,#sync{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}#library>.panel:last-child{grid-column:1/-1}
+#grammarList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px}#grammarList>:not(.libraryitem){grid-column:1/-1}
+#notebook,#dictSearchResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:14px;margin-top:14px}#notebook>:not(.wordcard),#dictSearchResults>:not(.wordcard){grid-column:1/-1}:is(#notebook,#dictSearchResults) .wordcard{margin:0}
+#sync .settings,#settings .settings{max-width:none}#settings .settings{columns:2;column-gap:48px}#settings .settings>:is(label,h3){break-after:avoid}#settings .settings>*{break-inside:avoid}
+#formsDetail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}#formsDetail>:is(.panel:first-child,.panel:last-child){grid-column:1/-1}
+#gdSections{display:grid;grid-template-columns:repeat(auto-fit,minmax(600px,1fr));column-gap:16px;align-items:start}.gd-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+#history>.panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto) 1fr;column-gap:40px}#history>.panel>*{grid-column:1}#history>.panel>#historyList{grid-column:2;grid-row:1/7}#exportProgress{justify-self:start;margin-top:12px}
+}
+@media(min-width:1700px) and (max-width:2215px){#gdSections>:nth-child(3){grid-column:1/-1}}
