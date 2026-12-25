@@ -51,14 +51,14 @@ const GrammarLink=(()=>{
   const all=rows();
   for(const el of document.querySelectorAll('[data-gl]')){
    const inText=el.hasAttribute('data-gl-prose');let ids=resolve(el.dataset.gl,el.dataset.glSrc,inText);
-   if(inText&&ids.length){const own=el.closest('.gram')?.querySelector('strong [data-gl]');if(own){const self=resolve(own.dataset.gl,own.dataset.glSrc);if(ids.some(id=>self.includes(id)))ids=[];}}
+   if(inText&&ids.length){const own=el.closest('.gram')?.querySelector('strong [data-gl]');if(own){const self=resolve(own.dataset.gl,own.dataset.glSrc);if(ids.some(id=>self.includes(id)))ids=[];}const host=el.closest('.libraryitem')?.dataset.grammarId;if(host&&ids.includes(host))ids=[];}
    if(ids.length){const g=all.find(x=>x.id===ids[0]);el.className='gram-link';el.dataset.glIds=JSON.stringify(ids);el.setAttribute('role','button');el.tabIndex=0;el.title=ids.length>1?`Mở ${ids.length} mục trong Kho ngữ pháp`:`${g.pattern} — ${g.meaning} · Mở trong Kho ngữ pháp`;}
    else if(el.dataset.glIds){el.className='';delete el.dataset.glIds;for(const a of ['role','tabindex','title'])el.removeAttribute(a);}
   }
  }
 
  function open(ids,from){
-  const back={view,y:window.scrollY,from},wanted=new Set(ids),box=document.getElementById('search');
+  const wanted=new Set(ids),box=document.getElementById('search'),host=from?.closest('.libraryitem')?.dataset.grammarId,back={view,y:window.scrollY,from,host,query:box?.value||''};
   if(box)box.value='';
   setView('library');
   const list=document.getElementById('grammarList'),items=[...list.querySelectorAll('.libraryitem')],hits=items.filter(x=>wanted.has(x.dataset.grammarId));
@@ -67,7 +67,7 @@ const GrammarLink=(()=>{
   if(hits.length>1)for(const x of items)x.hidden=!wanted.has(x.dataset.grammarId);
   const bar=document.createElement('div');bar.className='gram-back';
   const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=text;b.onclick=fn;bar.append(b);return b;};
-  button('← Quay lại phần giải thích',()=>{setView(back.view);requestAnimationFrame(()=>{window.scrollTo({top:back.y,behavior:'instant'});if(back.from?.isConnected)back.from.focus({preventScroll:true});});});
+  button('← Quay lại phần giải thích',()=>{if(back.host&&box)box.value=back.query;setView(back.view);if(back.host)for(const x of document.querySelectorAll('.libraryitem'))if(x.dataset.grammarId===back.host)x.open=true;requestAnimationFrame(()=>{window.scrollTo({top:back.y,behavior:'instant'});if(back.from?.isConnected)back.from.focus({preventScroll:true});});});
   if(hits.length>1){const note=document.createElement('span');note.className='muted';note.textContent=`${hits.length} mục khớp với mẫu này`;const all=button('Hiện toàn bộ kho',()=>{for(const x of items)x.hidden=false;all.remove();note.remove();bar.scrollIntoView({block:'start'});});bar.append(note);}
   hits[0].before(bar);bar.scrollIntoView({block:'start'});hits[0].querySelector('summary')?.focus({preventScroll:true});
  }
