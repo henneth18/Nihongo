@@ -1,9 +1,9 @@
 'use strict';
 // Đồng bộ nhiều thiết bị qua một thư mục Google Drive mở quyền chỉnh sửa. Người dùng chỉ dán link thư mục.
-// Không gửi: API key, cấu hình AI, bản nháp, cache tin tức, từ điển nhập riêng, giao diện.
+// Không gửi: API key, cấu hình AI, cache tin tức, từ điển nhập riêng, giao diện.
 const DriveSync=(()=>{
  const endpoint=typeof SYNC_ENDPOINT==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(SYNC_ENDPOINT)?SYNC_ENDPOINT:'';
- const LINK=SCOPE+'sync',DRILL=SCOPE+'grammar-drill-v1',DOCS=['progress','library'],PUSH_MS=180000,PULL_MS=300000;
+ const LINK=SCOPE+'sync',DRILL=SCOPE+'grammar-drill-v1',DOCS=['progress','library'],PUSH_MS=180000,READING_MS=60000,PULL_MS=300000;
  const el=id=>document.getElementById(id),clone=x=>JSON.parse(JSON.stringify(x));
  const MESSAGES={
   BAD_FOLDER:'Link chưa đúng. Hãy dán link của một thư mục Google Drive (có dạng drive.google.com/drive/folders/…).',
@@ -46,25 +46,33 @@ const DriveSync=(()=>{
  }
  async function snapshot(){
   const lib=await LocalEngine.loadLib();save();
-  const {furigana,...progress}=clone(state);let drill={};try{drill=JSON.parse(localStorage.getItem(DRILL)||'{}')||{};}catch{}
-  return {progress:{progress,drill:{history:{},counts:{},...drill}},library:clone({format:'nihongo-library-v1',grammar:lib.grammar,known_vocab:lib.known_vocab,sources:lib.sources||[],imports:lib.imports||[]})};
+  const {furigana,...progress}=clone({readAt:0,readPos:null,otherLesson:null,...state});let drill={},draft;try{drill=JSON.parse(localStorage.getItem(DRILL)||'{}')||{};}catch{}
+  try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');if(typeof d?.text==='string')draft={text:d.text,topic:typeof d.topic==='string'?d.topic:'',source:d.source||null,at:Number.isFinite(d.at)?d.at:0};}catch{}
+  return {progress:{progress,drill:{history:{},counts:{},...drill},draft},library:clone({format:'nihongo-library-v1',grammar:lib.grammar,known_vocab:lib.known_vocab,sources:lib.sources||[],imports:lib.imports||[]})};
  }
  const busy=()=>!canChangeToday()||GrammarDrill.busy();
  const typing=()=>{const a=document.activeElement;return !!a&&!a.closest('#sync')&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&!['radio','checkbox','button'].includes(a.type);};
 
+ const LESSON=['revealed','answers','feedback','otherLesson'];
  async function applyDocs(next){
-  const draft={mode:mode(),step:state.step,open:!state.lesson,topic:$('topic').value,known:state.studyTopics[mode()]||'',text:$('sourceText').value};
+  let redraw=!next.progress||view!=='study',opened=null;
   if(next.progress){
-   const before={step:state.step,lesson:state.lesson};
-   state=upgradeState({...next.progress.progress,furigana:state.furigana});answers=state.answers;localStorage.setItem(DRILL,JSON.stringify(next.progress.drill));
-   initDay();if(state.step!==before.step||!SyncMerge.eq(state.lesson,before.lesson)){pauseStudy();}
+   const before={step:state.step,lesson:state.lesson,id:state.lesson?.vocabId,view:clone(Object.fromEntries(LESSON.map(k=>[k,state[k]??null])))};
+   if(next.progress.draft)localStorage.setItem(DRAFT_KEY,JSON.stringify(next.progress.draft));
+   state=upgradeState({...next.progress.progress,furigana:state.furigana});
+   // Bài không đổi: giữ nguyên đối tượng cũ để không vẽ lại trang khi đang đọc.
+   const same=!!state.lesson&&SyncMerge.eq(state.lesson,before.lesson);if(same)state.lesson=before.lesson;
+   answers=state.answers;localStorage.setItem(DRILL,JSON.stringify(next.progress.drill));
+   initDay();const kept=same&&state.lesson===before.lesson&&state.step===before.step;if(!kept)pauseStudy();
+   redraw=!kept||LESSON.some(k=>!SyncMerge.eq(state[k]??null,before.view[k]))||view!=='study';
+   if(state.lesson&&state.lesson.vocabId!==before.id&&state.readBy&&state.readBy.id!==Resume.device().id)opened=state.readBy.name;
    GrammarDrill.reload();
   }
   if(next.library)await LocalEngine.replaceLibrary(next.library);
-  await loadLibrary();chooseFocus();renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]||(mode()==='read'?$('topic').value:'');
-  if(draft.open&&!state.lesson&&draft.mode===mode()&&draft.step===state.step){if(draft.topic&&draft.topic!==draft.known)$('topic').value=draft.topic;if(draft.text)$('sourceText').value=draft.text;}
+  await loadLibrary();chooseFocus();if(redraw){renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]||(mode()==='read'?$('topic').value:'');}else timer();
   if(next.library&&state.lesson)ensureVocab(state.lesson,true);
   if(view==='history')renderHistory();if(view==='vocabulary')renderNotebook();if(view==='library')renderLibrary();
+  if(opened)toast('Đã mở bài đang đọc trên '+opened+'.');
  }
 
  async function run(auto){
@@ -104,6 +112,8 @@ const DriveSync=(()=>{
   running=(async()=>{try{await run(auto);message='';}catch(e){if(!e.code)console.error(e);message=e.code?e.message:'Không đồng bộ được: '+e.message;bad=!['WAIT','BUSY','CONFLICT','OFFLINE'].includes(e.code);}finally{running=null;render();}})();
   render();return running;
  }
+ // Vừa mở bài mới, đổi bài hoặc dán văn bản: gửi sớm để thiết bị khác thấy ngay.
+ let soonTimer;function soon(ms=4000){if(!link||!endpoint||otherTab)return;clearTimeout(soonTimer);soonTimer=setTimeout(async()=>{if(running)await running;if(await changed())sync(true);},ms);}
  async function changed(){if(!link)return false;const s=await snapshot();for(const k of DOCS){const b=await get('base:'+k);if(!b||!SyncMerge.eq(b.data,s[k]))return true;}return false;}
 
  async function connect(){
@@ -116,7 +126,7 @@ const DriveSync=(()=>{
     if(!confirm(`Thư mục "${seen.name}" đã có dữ liệu học: ${n(p.days)} ngày, ${n(p.newVocab)} từ trong sổ${Number.isNaN(+when)?'':', lưu lần cuối '+when.toLocaleString('vi-VN')}.\n\nGộp với dữ liệu trên máy này? Nếu đây không phải dữ liệu của bạn, hãy bấm Hủy.`)){message='Đã hủy kết nối.';return;}
    }
    await forget();await put({backup:{at:Date.now(),docs:await snapshot()}});
-   link={...target,name:seen.name,device:deviceName(),last:0};saveLink();message='';render();await sync();
+   link={...target,name:seen.name,device:Resume.device().name,last:0};saveLink();message='';render();await sync();
   }catch(e){message=e.message;bad=true;}finally{button.disabled=false;note();}
  }
  async function disconnect(){if(!confirm('Ngắt đồng bộ trên máy này? Dữ liệu trên máy và trên Drive đều được giữ nguyên.'))return;if(running)await running;link=null;saveLink();await forget();message='Đã ngắt kết nối trên máy này.';bad=false;render();}
@@ -125,7 +135,6 @@ const DriveSync=(()=>{
   if(running)await running;if(busy()){message=MESSAGES.WAIT;render();return;}
   link=null;saveLink();await forget();await applyDocs(clone(b.docs));message='Đã khôi phục dữ liệu trước khi kết nối.';bad=false;render();
  }
- function deviceName(){const u=navigator.userAgent;return /iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Thiết bị';}
  const url=()=>'https://drive.google.com/drive/folders/'+link.folder+(link.resourceKey?'?resourcekey='+encodeURIComponent(link.resourceKey):'');
  function note(){const s=el('syncStatus');s.textContent=message;s.classList.toggle('sync-bad',bad);}
  async function render(){
@@ -151,10 +160,11 @@ const DriveSync=(()=>{
  if(endpoint){
   // Chỉ một tab được đồng bộ, vì mỗi tab giữ tiến độ riêng trong bộ nhớ.
   const start=()=>{setTimeout(()=>sync(true),1200);
-   setInterval(async()=>{if(!link||document.hidden||running)return;const since=Date.now()-lastTry;if(since>=PULL_MS||since>=PUSH_MS&&await changed())sync(true);},30000);
-   document.addEventListener('visibilitychange',async()=>{if(!link||running)return;if(document.hidden){if(await changed())sync(true);}else if(Date.now()-lastTry>60000)sync(true);});
+   setInterval(async()=>{if(!link||document.hidden||running)return;const since=Date.now()-lastTry;if(since>=PULL_MS||since>=(view==='study'&&state.lesson?READING_MS:PUSH_MS)&&await changed())sync(true);},15000);
+   document.addEventListener('visibilitychange',async()=>{if(!link||running)return;if(document.hidden){if(await changed())sync(true);}else if(Date.now()-lastTry>10000)sync(true);});
+   el('sourceText').addEventListener('input',()=>soon(8000));
    window.addEventListener('online',()=>sync(true));};
   if(navigator.locks)navigator.locks.request('nihongo-sync:'+SCOPE,{ifAvailable:true},lock=>{if(!lock){otherTab=true;if(link)sync(true);return;}start();return new Promise(()=>{});});else start();
  }
- return {sync,parseFolder,changed,get linked(){return !!link;}};
+ return {sync,soon,parseFolder,changed,get linked(){return !!link;}};
 })();
