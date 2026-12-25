@@ -220,3 +220,4 @@ mark.form-hl{background:var(--sage);color:var(--green);font-weight:700;border-ra
 .sync-toast{position:fixed;right:calc(74px + env(safe-area-inset-right,0px));bottom:calc(83px + env(safe-area-inset-bottom,0px));z-index:31;max-width:min(300px,calc(100vw - 100px));padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 3px 16px #0002;font-size:13px;line-height:1.5;opacity:0;visibility:hidden;transform:translateX(6px);transition:opacity .2s ease,transform .2s ease,visibility .2s}
 .sync-toast.show{opacity:1;visibility:visible;transform:none}.sync-toast.bad{border-color:#c9625e}
 @media (prefers-reduced-motion:reduce){#syncFab.sync-fab,.sync-toast{transition:none}#syncFab.busy svg{animation-duration:4s}}
+.sync-notice{margin:12px 0;padding:10px 14px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--bg);font-size:14px}
