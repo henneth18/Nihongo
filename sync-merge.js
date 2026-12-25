@@ -29,15 +29,15 @@ const SyncMerge=(()=>{
  const wordTie=(b,l,r,k)=>k==='learned'?!!(l||r):k==='first'?(l<r?l:r):k==='last'?(l>r?l:r):(l===''||l==null)?r:l;
  const words=(b,l,r)=>each(b,l,r,(x,y,z)=>merge(x,y,z,wordTie));
 
- // Bài đang mở là một khối: bài, đáp án, nhận xét và chỗ đang đọc phải đi cùng nhau.
- const ACTIVE=['lesson','lessonStep','revealed','answers','feedback','readAt','readPos','readBy'];
+ // Bài đang mở là một khối: bài, đáp án và nhận xét phải đi cùng nhau.
+ const ACTIVE=['lesson','lessonStep','revealed','answers','feedback','readAt','readBy'];
  const active=s=>s===undefined?undefined:Object.fromEntries(ACTIVE.map(k=>[k,k==='lesson'?s.lesson||null:s[k]]));
  const sameLesson=(a,b)=>!!a?.lesson&&!!b?.lesson&&(a.lesson.vocabId?a.lesson.vocabId===b.lesson.vocabId:eq(a.lesson.sentences,b.lesson.sentences));
  // Trả về [bài được giữ, bài còn lại (nếu khác), phía thắng]. Hai máy mở hai bài khác nhau: bài đọc gần nhất thắng.
  function mergeActive(A,L,R,step){
   if(eq(L,R))return [L,null,null];if(A&&eq(R,A))return [L,null,'l'];if(A&&eq(L,A))return [R,null,'r'];
   const later=num(R.readAt)>num(L.readAt)?'r':num(L.readAt)>num(R.readAt)?'l':null;
-  if(sameLesson(L,R)){const out=merge(sameLesson(A,L)?A:undefined,L,R,(x,y,z)=>y===''||y==null?z:y),lead=later==='r'?R:L;for(const k of ['readAt','readPos','readBy','lessonStep'])out[k]=lead[k];return [out,null,later];}
+  if(sameLesson(L,R)){const out=merge(sameLesson(A,L)?A:undefined,L,R,(x,y,z)=>y===''||y==null?z:y),lead=later==='r'?R:L;for(const k of ['readAt','readBy','lessonStep'])out[k]=lead[k];return [out,null,later];}
   if(!L.lesson&&!R.lesson)return [later==='r'?R:L,null,later];
   // Một phía không có bài: chỉ coi là chủ động bỏ bài khi việc đó xảy ra sau lần đọc cuối ở phía kia.
   if(!L.lesson||!R.lesson){const has=L.lesson?'l':'r',empty=has==='l'?R:L,full=has==='l'?L:R;if(num(empty.readAt)>num(full.readAt))return [empty,sameLesson(A,full)?null:full,has==='l'?'r':'l'];return [full,null,has];}
@@ -98,7 +98,7 @@ const SyncMerge=(()=>{
   for(const k of ['focusCounts','newVocab','ignoredVocab','savedLessons','studyTopics','answers','feedback'])if(!isObj(p[k]))p[k]={};
   for(const box of [p.newVocab,p.ignoredVocab])for(const [k,v] of Object.entries(box)){if(!isObj(v)||typeof v.word!=='string'||v.key!==k){delete box[k];continue;}if(!isObj(v.lessons))v.lessons={};for(const e of Object.values(v.lessons)){if(isObj(e)){e.count=num(e.count);if(!Array.isArray(e.examples))e.examples=[];}}}
   const lessonOk=x=>isObj(x)&&x.pending!==true&&Array.isArray(x.sentences)&&x.sentences.length>0&&x.sentences.every(y=>isObj(y)&&typeof y.ja==='string'&&y.ja.trim()&&typeof y.vi==='string'&&Array.isArray(y.grammar))&&Array.isArray(x.exercises)&&x.exercises.every(isObj);
-  const reading=x=>{x.readAt=Math.min(num(x.readAt),Date.now()+300000);x.readPos=isObj(x.readPos)&&['text','detail','exercise'].includes(x.readPos.part)&&Number.isInteger(x.readPos.i)&&x.readPos.i>=0?{part:x.readPos.part,i:x.readPos.i}:null;x.readBy=isObj(x.readBy)&&typeof x.readBy.id==='string'?{id:x.readBy.id.slice(0,40),name:String(x.readBy.name||'thiết bị khác').slice(0,40)}:undefined;return x;};
+  const reading=x=>{x.readAt=Math.min(num(x.readAt),Date.now()+300000);delete x.readPos;x.readBy=isObj(x.readBy)&&typeof x.readBy.id==='string'?{id:x.readBy.id.slice(0,40),name:String(x.readBy.name||'thiết bị khác').slice(0,40)}:undefined;return x;};
   if(!lessonOk(p.lesson)){p.lesson=null;p.lessonStep=-1;}reading(p);
   p.otherLesson=isObj(p.otherLesson)&&lessonOk(p.otherLesson.lesson)?reading({...p.otherLesson,answers:isObj(p.otherLesson.answers)?p.otherLesson.answers:{},feedback:isObj(p.otherLesson.feedback)?p.otherLesson.feedback:{}}):null;
   const draft=isObj(x.draft)&&typeof x.draft.text==='string'?{text:x.draft.text.slice(0,500000),topic:typeof x.draft.topic==='string'?x.draft.topic:'',source:isObj(x.draft.source)?x.draft.source:null,at:Math.min(num(x.draft.at),Date.now()+300000)}:undefined;

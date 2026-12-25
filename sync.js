@@ -3,7 +3,7 @@
 // Không gửi: API key, cấu hình AI, cache tin tức, từ điển nhập riêng, giao diện.
 const DriveSync=(()=>{
  const endpoint=typeof SYNC_ENDPOINT==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(SYNC_ENDPOINT)?SYNC_ENDPOINT:'';
- const LINK=SCOPE+'sync',DRILL=SCOPE+'grammar-drill-v1',DOCS=['progress','library'],PUSH_MS=180000,READING_MS=60000,PULL_MS=300000;
+ const LINK=SCOPE+'sync',DRILL=SCOPE+'grammar-drill-v1',DOCS=['progress','library'],PUSH_MS=180000,PULL_MS=300000;
  const el=id=>document.getElementById(id),clone=x=>JSON.parse(JSON.stringify(x));
  const MESSAGES={
   BAD_FOLDER:'Link chưa đúng. Hãy dán link của một thư mục Google Drive (có dạng drive.google.com/drive/folders/…).',
@@ -46,14 +46,14 @@ const DriveSync=(()=>{
  }
  async function snapshot(){
   const lib=await LocalEngine.loadLib();save();
-  const {furigana,...progress}=clone({readAt:0,readPos:null,otherLesson:null,...state});let drill={},draft;try{drill=JSON.parse(localStorage.getItem(DRILL)||'{}')||{};}catch{}
+  const {furigana,...progress}=clone({readAt:0,otherLesson:null,...state});let drill={},draft;try{drill=JSON.parse(localStorage.getItem(DRILL)||'{}')||{};}catch{}
   try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');if(typeof d?.text==='string')draft={text:d.text,topic:typeof d.topic==='string'?d.topic:'',source:d.source||null,at:Number.isFinite(d.at)?d.at:0};}catch{}
   return {progress:{progress,drill:{history:{},counts:{},...drill},draft},library:clone({format:'nihongo-library-v1',grammar:lib.grammar,known_vocab:lib.known_vocab,sources:lib.sources||[],imports:lib.imports||[]})};
  }
  const busy=()=>!canChangeToday()||GrammarDrill.busy();
  const typing=()=>{const a=document.activeElement;return !!a&&!a.closest('#sync')&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&!['radio','checkbox','button'].includes(a.type);};
 
- const LESSON=['revealed','answers','feedback','otherLesson'];
+ const LESSON=['revealed','answers','feedback'];
  async function applyDocs(next){
   let redraw=!next.progress||view!=='study',opened=null;
   if(next.progress){
@@ -69,7 +69,7 @@ const DriveSync=(()=>{
    GrammarDrill.reload();
   }
   if(next.library)await LocalEngine.replaceLibrary(next.library);
-  await loadLibrary();chooseFocus();if(redraw){renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]||(mode()==='read'?$('topic').value:'');}else timer();
+  await loadLibrary();chooseFocus();if(redraw){renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]||(mode()==='read'?$('topic').value:'');}else{Resume.render();timer();}
   if(next.library&&state.lesson)ensureVocab(state.lesson,true);
   if(view==='history')renderHistory();if(view==='vocabulary')renderNotebook();if(view==='library')renderLibrary();
   if(opened)toast('Đã mở bài đang đọc trên '+opened+'.');
@@ -160,7 +160,7 @@ const DriveSync=(()=>{
  if(endpoint){
   // Chỉ một tab được đồng bộ, vì mỗi tab giữ tiến độ riêng trong bộ nhớ.
   const start=()=>{setTimeout(()=>sync(true),1200);
-   setInterval(async()=>{if(!link||document.hidden||running)return;const since=Date.now()-lastTry;if(since>=PULL_MS||since>=(view==='study'&&state.lesson?READING_MS:PUSH_MS)&&await changed())sync(true);},15000);
+   setInterval(async()=>{if(!link||document.hidden||running)return;const since=Date.now()-lastTry;if(since>=PULL_MS||since>=PUSH_MS&&await changed())sync(true);},15000);
    document.addEventListener('visibilitychange',async()=>{if(!link||running)return;if(document.hidden){if(await changed())sync(true);}else if(Date.now()-lastTry>10000)sync(true);});
    el('sourceText').addEventListener('input',()=>soon(8000));
    window.addEventListener('online',()=>sync(true));};
