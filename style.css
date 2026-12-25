@@ -222,6 +222,6 @@ mark.form-hl{background:var(--sage);color:var(--green);font-weight:700;border-ra
 @media (prefers-reduced-motion:reduce){#syncFab.sync-fab,.sync-toast{transition:none}#syncFab.busy svg{animation-duration:4s}}
 .sync-notice{margin:12px 0;padding:10px 14px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--bg);font-size:14px}
 
-/* Bài mở trước đó */
-.resume-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:16px;padding:12px 18px;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;background:var(--paper)}.resume-bar[hidden]{display:none}
-.resume-bar p{margin:0;flex:1 1 220px;overflow-wrap:anywhere}.resume-actions{display:flex;gap:8px}.resume-actions button{margin:0}
+/* Thanh bài đang làm dở */
+.resume-bar{margin-bottom:16px;padding:2px 18px;border:1px solid var(--line);border-left:4px solid var(--green);border-radius:12px;background:var(--paper)}.resume-bar[hidden]{display:none}
+.resume-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 0}.resume-row+.resume-row{border-top:1px solid var(--line)}.resume-row p{margin:0;flex:1 1 220px;overflow-wrap:anywhere}.resume-actions{display:flex;flex-wrap:wrap;gap:8px}.resume-actions button{margin:0;padding-inline:13px}

@@ -3,7 +3,7 @@
 // Không gửi: API key, cấu hình AI, cache tin tức, từ điển nhập riêng, giao diện.
 const DriveSync=(()=>{
  const endpoint=typeof SYNC_ENDPOINT==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(SYNC_ENDPOINT)?SYNC_ENDPOINT:'';
- const LINK=SCOPE+'sync',DRILL=SCOPE+'grammar-drill-v1',DOCS=['progress','library'],PUSH_MS=180000,PULL_MS=300000;
+ const LINK=SCOPE+'sync',DRILL=SCOPE+'grammar-drill-v1',DOCS=['progress','library'],PUSH_MS=180000,PULL_MS=300000,WATCH_MS=20000,STALL_MS=180000;let watching=null;
  const el=id=>document.getElementById(id),clone=x=>JSON.parse(JSON.stringify(x));
  const MESSAGES={
   BAD_FOLDER:'Link chưa đúng. Hãy dán link của một thư mục Google Drive (có dạng drive.google.com/drive/folders/…).',
@@ -44,18 +44,33 @@ const DriveSync=(()=>{
   const t=today(),d=state.days[t];if(!d||dayMilliseconds(d)||base?.progress?.days?.[t]||state.lesson&&state.lessonStep===state.step)return false;
   const prev=Object.keys(state.days).filter(x=>x<t).sort().pop();return SyncMerge.eq(bare(d),bare(nextDayRecord(prev?state.days[prev]:null,state.studyMode)));
  }
- async function snapshot(){
-  const lib=await LocalEngine.loadLib();save();
-  const {furigana,...progress}=clone({readAt:0,otherLesson:null,...state});let drill={},draft;try{drill=JSON.parse(localStorage.getItem(DRILL)||'{}')||{};}catch{}
-  try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');if(typeof d?.text==='string')draft={text:d.text,topic:typeof d.topic==='string'?d.topic:'',source:d.source||null,at:Number.isFinite(d.at)?d.at:0};}catch{}
-  return {progress:{progress,drill:{history:{},counts:{},...drill},draft},library:clone({format:'nihongo-library-v1',grammar:lib.grammar,known_vocab:lib.known_vocab,sources:lib.sources||[],imports:lib.imports||[]})};
+ // Bài đang phân tích dở trên máy này. kept: bài dở của máy khác đã nhận, giữ nguyên nếu máy này không có gì mới.
+ async function currentJob(kept){
+  if(state.lesson)return null;
+  const g=genPreview&&sameGeneration(genPreview)?genPreview:null,m=mode(),text=m==='read'?$('sourceText').value:'';let own=null;
+  // Chỉ tính khi đang có phiên phân tích; bấm "Tạo bài khác" là kết thúc phiên dù ô văn bản còn chữ cũ.
+  if(g&&(m!=='read'||text.trim()&&text.length<=15000)){const c=await LocalEngine.loadCheckpoint({mode:m,text,jobId:g.jobId});if(c&&(m==='read'?Object.keys(c.results||{}).length:c.plan))own={mode:m,text,topic:m==='read'?$('topic').value:c.topic,step:state.step,jobId:g.jobId,results:c.results||{},used:[...(c.used||[])].sort(),...(m==='read'?{exercises:c.exercises||[]}:{plan:c.plan}),size:c.size||4,at:c.at||0,by:c.by||null};}
+  const same=SyncMerge.sameJob(own,kept);
+  if(!own)return kept&&!(kept.mode==='read'&&kept.text!==(draftOf()?.text??''))?kept:null;
+  if(same&&!g?.running)for(const k of ['topic','step','jobId'])own[k]=kept[k];
+  return {...own,run:g?.running?{...Resume.device(),at:g.tick??=Date.now()}:same&&kept.run&&kept.run.id!==Resume.device().id?kept.run:null};
  }
- const busy=()=>!canChangeToday()||GrammarDrill.busy();
+ const draftOf=()=>{try{const d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');if(typeof d?.text==='string')return {text:d.text,topic:typeof d.topic==='string'?d.topic:'',source:d.source||null,at:Number.isFinite(d.at)?d.at:0};}catch{}};
+ async function snapshot(kept){
+  const lib=await LocalEngine.loadLib(),job=await currentJob(kept);save();
+  const {furigana,...progress}=clone({readAt:0,otherLesson:null,...state});const draft=draftOf();let drill={};try{drill=JSON.parse(localStorage.getItem(DRILL)||'{}')||{};}catch{}
+  return {progress:{progress,drill:{history:{},counts:{},...drill},draft,job:state.lesson?null:clone(job)},library:clone({format:'nihongo-library-v1',grammar:lib.grammar,known_vocab:lib.known_vocab,sources:lib.sources||[],imports:lib.imports||[]})};
+ }
+ // Đang phân tích bằng AI vẫn đồng bộ được (gửi tiến độ), miễn là không phải thay bài ngay dưới tay AI.
+ const analysing=()=>genPreview?.running===true&&!reanalysisBusy&&!recognition;
+ const busy=()=>!canChangeToday()&&!analysing()||GrammarDrill.busy();
+ const harmless=n=>!n.progress||!n.progress.progress.lesson&&n.progress.progress.step===state.step&&(n.progress.draft?.text??'')===(draftOf()?.text??'')&&(!n.progress.job||n.progress.job.mode===mode());
  const typing=()=>{const a=document.activeElement;return !!a&&!a.closest('#sync')&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&!['radio','checkbox','button'].includes(a.type);};
 
  const LESSON=['revealed','answers','feedback'];
  async function applyDocs(next){
-  let redraw=!next.progress||view!=='study',opened=null;
+  const quiet=analysing();if(next.progress)watching=next.progress.job?.run&&next.progress.job.run.id!==Resume.device().id?next.progress.job.run:null;let redraw=!next.progress||view!=='study',opened=null,resumed='';const job=next.progress?.job;
+  if(job)await LocalEngine.saveCheckpoint(job);
   if(next.progress){
    const before={step:state.step,lesson:state.lesson,id:state.lesson?.vocabId,view:clone(Object.fromEntries(LESSON.map(k=>[k,state[k]??null])))};
    if(next.progress.draft)localStorage.setItem(DRAFT_KEY,JSON.stringify(next.progress.draft));
@@ -69,9 +84,18 @@ const DriveSync=(()=>{
    GrammarDrill.reload();
   }
   if(next.library)await LocalEngine.replaceLibrary(next.library);
-  await loadLibrary();chooseFocus();if(redraw){renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]||(mode()==='read'?$('topic').value:'');}else{Resume.render();timer();}
+  if(quiet){await loadLibrary();return;}
+  if(state.lesson&&genPreview)resetGenerationPreview();
+  await loadLibrary();chooseFocus();if(job)redraw=true;if(redraw){renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]||(mode()==='read'?$('topic').value:'');}else{Resume.render();timer();}
   if(next.library&&state.lesson)ensureVocab(state.lesson,true);
   if(view==='history')renderHistory();if(view==='vocabulary')renderNotebook();if(view==='library')renderLibrary();
+  if(job){
+   try{resumed=await resumeAnalysis(job);}catch(e){console.error(e);}
+   const total=genPreview?.total||0,done=genPreview?.items.length||0,other=job.run&&job.run.id!==Resume.device().id&&Date.now()-job.run.at<STALL_MS?job.run.name:'',from=job.by&&job.by.id!==Resume.device().id?' trên '+job.by.name:'';
+   if(resumed==='full')toast('Đã mở bài vừa phân tích xong'+from+'.');
+   else if(resumed)$('status').textContent=other?`${other} đang phân tích: ${done}/${total} câu. Các câu mới sẽ tự hiện ở đây.`:`Đã phân tích ${done}/${total} câu${from}. Bấm Tiếp tục phân tích để làm nốt ${total-done} câu.`;
+   if(resumed==='new')toast(`Đã mở bài đang phân tích dở${from}: ${done}/${total} câu.`);
+  }
   if(opened)toast('Đã mở bài đang đọc trên '+opened+'.');
  }
 
@@ -84,7 +108,7 @@ const DriveSync=(()=>{
    for(const k of DOCS)if(pending[k]&&chain(k).includes(pending[k].rev)){base[k]=pending[k];await put({['base:'+k]:base[k],['pending:'+k]:undefined});}
    const need=DOCS.filter(k=>remote.files[k]?.same&&remote.files[k].rev!==base[k]?.rev);if(need.length)throw fail('SERVER');
    if(link!==target)return;if(busy())throw fail('WAIT');
-   const local=await snapshot(),next={},bases={};
+   const local=await snapshot(base.progress?.data?.job),next={},bases={};
    for(const k of DOCS){
     const f=remote.files[k];if(!f){bases['base:'+k]=undefined;continue;}
     const data=f.same?base[k].data:SyncMerge[k==='progress'?'cleanProgress':'cleanLibrary'](f.data),b=base[k]?.data;
@@ -92,9 +116,10 @@ const DriveSync=(()=>{
     const merged=SyncMerge[k](b,mine,data);if(!SyncMerge.eq(merged,local[k]))next[k]=merged;
     bases['base:'+k]={rev:f.rev,data,lineage:chain(k).slice(1)};
    }
-   if(Object.keys(next).length){if(auto&&typing())throw fail('WAIT');await applyDocs(next);}
+   if(Object.keys(next).length){if(auto&&typing()||analysing()&&!harmless(next))throw fail('WAIT');await applyDocs(next);}
    await put({...bases,...Object.fromEntries(DOCS.map(k=>['pending:'+k,undefined]))});
-   const now=await snapshot(),files={},sent={};
+   const now=await snapshot(next.progress?next.progress.job:local.progress.job),files={},sent={};
+   watching=now.progress.job?.run&&now.progress.job.run.id!==Resume.device().id?now.progress.job.run:null;Resume.render();
    for(const k of DOCS){const b=bases['base:'+k];if(b&&SyncMerge.eq(b.data,now[k]))continue;const rev=crypto.randomUUID();const lineage=b?[b.rev,...b.lineage].slice(0,200):[];files[k]={base:b?.rev||null,rev,lineage,data:now[k],device:link.device};sent[k]={rev,data:now[k],lineage};}
    if(Object.keys(files).length){
     await put(Object.fromEntries(Object.entries(sent).map(([k,v])=>['pending:'+k,v])));
@@ -114,7 +139,7 @@ const DriveSync=(()=>{
  }
  // Vừa mở bài mới, đổi bài hoặc dán văn bản: gửi sớm để thiết bị khác thấy ngay.
  let soonTimer;function soon(ms=4000){if(!link||!endpoint||otherTab)return;clearTimeout(soonTimer);soonTimer=setTimeout(async()=>{if(running)await running;if(await changed())sync(true);},ms);}
- async function changed(){if(!link)return false;const s=await snapshot();for(const k of DOCS){const b=await get('base:'+k);if(!b||!SyncMerge.eq(b.data,s[k]))return true;}return false;}
+ async function changed(){if(!link)return false;const b0=await get('base:progress'),s=await snapshot(b0?.data?.job);for(const k of DOCS){const b=k==='progress'?b0:await get('base:'+k);if(!b||!SyncMerge.eq(b.data,s[k]))return true;}return false;}
 
  async function connect(){
   const button=el('syncConnect');button.disabled=true;message='Đang kiểm tra thư mục…';bad=false;note();
@@ -144,13 +169,15 @@ const DriveSync=(()=>{
   fab.title=!link?'Đồng bộ (chưa kết nối thư mục)':running?'Đang đồng bộ…':'Đồng bộ ngay'+(link.last?' · lần cuối '+new Date(link.last).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'');
   note();let b=null;try{b=await get('backup');}catch{}el('syncRestore').hidden=!b||!endpoint;
  }
- let toastTimer;
- function toast(text,problem=false){const t=el('syncToast');clearTimeout(toastTimer);t.textContent=text;t.classList.toggle('bad',problem);t.classList.add('show');toastTimer=setTimeout(()=>{t.classList.remove('show');toastTimer=setTimeout(()=>t.textContent='',250);},problem?6000:2500);}
+ let toastTimer,announced=0;
+ function toast(text,problem=false){announced=Date.now();const t=el('syncToast');clearTimeout(toastTimer);t.textContent=text;t.classList.toggle('bad',problem);t.classList.add('show');toastTimer=setTimeout(()=>{t.classList.remove('show');toastTimer=setTimeout(()=>t.textContent='',250);},problem?6000:2500);}
  // Nút nổi: đã kết nối thì đồng bộ ngay tại chỗ, chưa kết nối thì đưa tới ô dán link.
  async function quick(){
   if(!link){setView('sync');window.scrollTo({top:0});el('syncUrl').focus({preventScroll:true});toast('Dán link thư mục Google Drive để bắt đầu.');return;}
   if(el('syncFab').dataset.waiting)return;el('syncFab').dataset.waiting='1';
-  try{if(running)await running;await sync();toast(message||'✓ Đã đồng bộ',!!message);}finally{delete el('syncFab').dataset.waiting;}
+  const from=Date.now();
+  // Đã có thông báo cụ thể hơn (vừa mở bài từ máy khác) thì không đè lên.
+  try{if(running)await running;await sync();if(message||announced<from)toast(message||'✓ Đã đồng bộ',!!message);}finally{delete el('syncFab').dataset.waiting;}
  }
  el('syncFab').onclick=quick;
  el('syncConnect').onclick=connect;el('syncUrl').onkeydown=e=>{if(e.key==='Enter')connect();};
@@ -160,11 +187,11 @@ const DriveSync=(()=>{
  if(endpoint){
   // Chỉ một tab được đồng bộ, vì mỗi tab giữ tiến độ riêng trong bộ nhớ.
   const start=()=>{setTimeout(()=>sync(true),1200);
-   setInterval(async()=>{if(!link||document.hidden||running)return;const since=Date.now()-lastTry;if(since>=PULL_MS||since>=PUSH_MS&&await changed())sync(true);},15000);
+   setInterval(async()=>{if(!link||document.hidden||running)return;Resume.render();const since=Date.now()-lastTry;const watch=watching&&Date.now()-watching.at<STALL_MS;if(since>=PULL_MS||watch&&since>=WATCH_MS||since>=PUSH_MS&&await changed())sync(true);},15000);
    document.addEventListener('visibilitychange',async()=>{if(!link||running)return;if(document.hidden){if(await changed())sync(true);}else if(Date.now()-lastTry>10000)sync(true);});
    el('sourceText').addEventListener('input',()=>soon(8000));
    window.addEventListener('online',()=>sync(true));};
   if(navigator.locks)navigator.locks.request('nihongo-sync:'+SCOPE,{ifAvailable:true},lock=>{if(!lock){otherTab=true;if(link)sync(true);return;}start();return new Promise(()=>{});});else start();
  }
- return {sync,soon,parseFolder,changed,get linked(){return !!link;}};
+ return {sync,soon,parseFolder,changed,get linked(){return !!link;},get analysingOn(){return watching&&Date.now()-watching.at<STALL_MS?watching.name:'';}};
 })();

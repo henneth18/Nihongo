@@ -32,7 +32,9 @@ const SyncMerge=(()=>{
  // Bài đang mở là một khối: bài, đáp án và nhận xét phải đi cùng nhau.
  const ACTIVE=['lesson','lessonStep','revealed','answers','feedback','readAt','readBy'];
  const active=s=>s===undefined?undefined:Object.fromEntries(ACTIVE.map(k=>[k,k==='lesson'?s.lesson||null:s[k]]));
- const sameLesson=(a,b)=>!!a?.lesson&&!!b?.lesson&&(a.lesson.vocabId?a.lesson.vocabId===b.lesson.vocabId:eq(a.lesson.sentences,b.lesson.sentences));
+ // Cùng một văn bản được phân tích, hai máy cùng mở: là một bài, không tách thành hai.
+ const sameSource=(a,b)=>a.mode==='read'&&b.mode==='read'&&typeof a.sourceText==='string'&&!!a.sourceText.trim()&&a.sourceText===b.sourceText;
+ const sameLesson=(a,b)=>!!a?.lesson&&!!b?.lesson&&(!!a.lesson.vocabId&&a.lesson.vocabId===b.lesson.vocabId||sameSource(a.lesson,b.lesson)||!a.lesson.vocabId&&eq(a.lesson.sentences,b.lesson.sentences));
  // Trả về [bài được giữ, bài còn lại (nếu khác), phía thắng]. Hai máy mở hai bài khác nhau: bài đọc gần nhất thắng.
  function mergeActive(A,L,R,step){
   if(eq(L,R))return [L,null,null];if(A&&eq(R,A))return [L,null,'l'];if(A&&eq(L,A))return [R,null,'r'];
@@ -71,6 +73,22 @@ const SyncMerge=(()=>{
   if(l===undefined)return r;if(r===undefined)return l;if(eq(l,r)||b!==undefined&&eq(r,b))return l;if(b!==undefined&&eq(l,b))return r;
   if(!l.text?.trim()!==!r.text?.trim()&&b===undefined)return l.text?.trim()?l:r;return num(r.at)>num(l.at)?r:l;
  }
+ // Bài đang phân tích dở. Cùng bài thì gộp các câu đã xong của cả hai máy, không bao giờ bớt câu.
+ const sameJob=(a,b)=>!!a&&!!b&&a.mode===b.mode&&(a.mode==='read'?a.text===b.text:a.jobId===b.jobId);
+ function mergeJob(b,l,r){
+  if(l===undefined)return r;if(r===undefined)return l;
+  if(sameJob(l,r)){
+   const known=sameJob(b,l),run=known?merge(b.run,l.run,r.run,(x,y,z)=>num(z?.at)>num(y?.at)?z:y)??null:num(r.run?.at)>num(l.run?.at)?r.run:l.run||r.run,lead=num(r.at)>num(l.at)?r:l;
+   return {...lead,results:{...r.results,...l.results},used:[...new Set([...(l.used||[]),...(r.used||[])])].sort(),exercises:l.exercises?.length?l.exercises:r.exercises,size:Math.min(l.size||4,r.size||4),run};
+  }
+  if(eq(l,r)||b!==undefined&&eq(r,b))return l;if(b!==undefined&&eq(l,b))return r;if(!l||!r)return l||r;return num(r.at)>num(l.at)?r:l;
+ }
+ function mergeProgressDoc(b,l,r){
+  const progress=mergeProgress(b?.progress,l.progress,r.progress),draft=mergeDraft(b?.draft,l.draft,r.draft);let job=mergeJob(b?.job,l.job,r.job);
+  // Bài đã mở xong thì không còn gì để phân tích tiếp; bài đọc dở phải khớp với văn bản được giữ.
+  if(job?.mode==='read'&&draft&&job.text!==draft.text)job=[l.job,r.job].find(x=>x?.mode==='read'&&x.text===draft.text)||null;if(progress.lesson)job=null;
+  return {progress,drill:mergeDrill(b?.drill,l.drill,r.drill),draft,job};
+ }
  function mergeDrill(b,l,r){
   const known=b!==undefined,out={history:each(b?.history,l.history,r.history,(x,y,z)=>merge(x,y,z,(p,q,s)=>num(q)>=num(s)?q:s)),counts:counters(b?.counts,l.counts,r.counts,known)};
   const A=setOf(b),L=setOf(l),R=setOf(r);let pick;
@@ -91,6 +109,15 @@ const SyncMerge=(()=>{
  }
  // Thư mục mở cho mọi người có link sửa, nên dữ liệu tải về phải được kiểm tra trước khi dùng.
  const DATE=/^\d{4}-\d{2}-\d{2}$/;
+ const texts=(o,...ks)=>isObj(o)&&ks.every(k=>typeof o[k]==='string');
+ const row=r=>texts(r,'vi')&&!!r.vi.trim()&&Array.isArray(r.grammar)&&r.grammar.every(g=>texts(g,'pattern','structure','meaning','usage','example','exampleVi','source'))&&Array.isArray(r.vocab)&&r.vocab.every(v=>texts(v,'ja','vi'));
+ const who=x=>isObj(x)&&typeof x.id==='string'?{id:x.id.slice(0,40),name:String(x.name||'thiết bị khác').slice(0,40)}:null;
+ function cleanJob(j){
+  if(!isObj(j)||!['read','speak','translate'].includes(j.mode)||!isObj(j.results)||typeof j.jobId!=='string'||!/^[a-z0-9-]{12,80}$/.test(j.jobId))return null;
+  if(j.mode==='read'?typeof j.text!=='string'||!j.text.trim()||j.text.length>15000:!texts(j.plan,'title','intro')||!Array.isArray(j.plan.exercises)||!j.plan.exercises.every(e=>texts(e,'direction','prompt','answer','explanation'))||j.mode==='speak'&&(!Array.isArray(j.plan.sentences)||!j.plan.sentences.every(x=>texts(x,'speaker','ja'))))return null;
+  const ex=(Array.isArray(j.exercises)?j.exercises:[]).filter(e=>texts(e,'direction','prompt','answer','explanation')),soon=Date.now()+300000;
+  return {mode:j.mode,text:j.mode==='read'?j.text:'',topic:typeof j.topic==='string'?j.topic:'',step:Number.isInteger(j.step)?j.step:-1,jobId:j.jobId,results:Object.fromEntries(Object.entries(j.results).filter(([k,v])=>/^[1-9]\d{0,3}$/.test(k)&&row(v))),used:(Array.isArray(j.used)?j.used:[]).filter(x=>typeof x==='string'),...(j.mode==='read'?{exercises:ex}:{plan:j.plan}),size:Number.isInteger(j.size)&&j.size>0&&j.size<=4?j.size:4,at:Math.min(num(j.at),soon),by:who(j.by),run:who(j.run)?{...who(j.run),at:Math.min(num(j.run.at),soon)}:null};
+ }
  function cleanProgress(x){
   if(!isObj(x)||!isObj(x.progress)||!isObj(x.progress.days))throw Error('BAD_FILE');
   const p={...x.progress},d=isObj(x.drill)?x.drill:{};
@@ -105,12 +132,12 @@ const SyncMerge=(()=>{
   for(const k of Object.keys(p.focusCounts))p.focusCounts[k]=num(p.focusCounts[k]);
   const history=Object.fromEntries(Object.entries(isObj(d.history)?d.history:{}).filter(([k,v])=>DATE.test(k)&&isObj(v)).map(([k,v])=>[k,{correct:num(v.correct),total:num(v.total)}]));
   const counts=Object.fromEntries(Object.entries(isObj(d.counts)?d.counts:{}).map(([k,v])=>[k,num(v)]));
-  return {progress:p,drill:{...d,history,counts},draft};
+  return {progress:p,drill:{...d,history,counts},draft,job:x.job===undefined?undefined:cleanJob(x.job)};
  }
  function cleanLibrary(x){
   if(!isObj(x)||!Array.isArray(x.grammar)||!Array.isArray(x.known_vocab)||!x.grammar.every(g=>isObj(g)&&['id','pattern','meaning'].every(k=>typeof g[k]==='string'))||!x.known_vocab.every(v=>isObj(v)&&typeof v.headword==='string'&&Array.isArray(v.keys)))throw Error('BAD_FILE');
   return {format:'nihongo-library-v1',grammar:x.grammar.map(g=>({...g,page:num(g.page)})),known_vocab:x.known_vocab,sources:Array.isArray(x.sources)?x.sources:[],imports:Array.isArray(x.imports)?x.imports:[]};
  }
  return {eq,merge,mergeDrill,cleanLibrary,cleanProgress,
-  progress:(b,l,r)=>({progress:mergeProgress(b?.progress,l.progress,r.progress),drill:mergeDrill(b?.drill,l.drill,r.drill),draft:mergeDraft(b?.draft,l.draft,r.draft)}),library:mergeLibrary};
+  sameJob,progress:mergeProgressDoc,library:mergeLibrary};
 })();

@@ -14,13 +14,19 @@ const Resume=(()=>{
  for(const type of ['input','click'])document.getElementById('lesson').addEventListener(type,active);
 
  const title=l=>String(l?.title||'Bài không có tiêu đề').replace(/\[([^\[\]|]+)\|[^\[\]]+\]/g,'$1').slice(0,80);
- function button(name,fn){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=name;b.onclick=fn;return b;}
+ function row(text,...buttons){
+  const line=document.createElement('div'),p=document.createElement('p'),box=document.createElement('div');line.className='resume-row';p.textContent=text;box.className='resume-actions';
+  for(const [name,cls,fn] of buttons){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=name;b.onclick=fn;box.append(b);}
+  line.append(p,box);bar.append(line);
+ }
  function render(){
-  bar.replaceChildren();const other=state.otherLesson;
-  if(other&&!state.days[date]?.choicePending&&validLesson(other.lesson)&&other.lesson.mode===mode()){
-   const p=document.createElement('p'),box=document.createElement('div');p.textContent=`Bài mở trước đó: “${title(other.lesson)}”.`;box.className='resume-actions';
-   box.append(button('Mở bài này',swap),button('Bỏ',()=>{if(!confirm('Bỏ bài này khỏi danh sách? Bài sẽ bị xóa trên mọi thiết bị đã đồng bộ.'))return;state.otherLesson=null;save();render();}));bar.append(p,box);
+  bar.replaceChildren();const other=state.otherLesson,j=genPreview;if(state.days[date]?.choicePending){bar.hidden=true;return;}
+  if(j&&!j.running&&!j.full&&j.items.length&&sameGeneration(j)){
+   const busy=typeof DriveSync==='object'?DriveSync.analysingOn:'',see=['Xem phần đã xong','secondary',()=>{showPartialRows(false);$('partialPanel').scrollIntoView({behavior:'smooth',block:'start'});}];
+   if(busy)row(`${busy} đang phân tích bài này: ${j.items.length}/${j.total} câu.`,see);
+   else row(`Bài đang phân tích dở: ${j.items.length}/${j.total} câu.`,['Tiếp tục phân tích','primary',()=>{$('generationToolbar').scrollIntoView({behavior:'smooth',block:'center'});$('generate').click();}],see);
   }
+  if(other&&validLesson(other.lesson)&&other.lesson.mode===mode())row(`Bài mở trước đó: “${title(other.lesson)}”.`,['Mở bài này','secondary',swap],['Bỏ','secondary',()=>{if(!confirm('Bỏ bài này khỏi danh sách? Bài sẽ bị xóa trên mọi thiết bị đã đồng bộ.'))return;state.otherLesson=null;save();render();}]);
   bar.hidden=!bar.childElementCount;
  }
  const UNIT=['lesson','lessonStep','revealed','answers','feedback','readAt','readBy'];
