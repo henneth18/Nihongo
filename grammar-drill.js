@@ -13,7 +13,9 @@ const GrammarDrill=(()=>{
  const str=x=>typeof x==='string'?x:'';
  const strip=x=>str(x).replace(/\[([^\[\]|]+)\|[^\[\]]+\]/g,'$1');
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const jp=s=>esc(s).replace(/\[([^\[\]|]+)\|([^\[\]|]+)\]/g,'<ruby>$1<rt>$2</rt></ruby>');
+ // AI đôi khi tách cách đọc theo từng chữ: [先生|せん|せい] → gộp thành [先生|せんせい].
+ const fixRuby=s=>str(s).replace(/\[([^\[\]|]+)((?:\|[^\[\]|]*){2,})\]/g,(_,b,r)=>'['+b+'|'+r.split('|').join('')+']');
+ const jp=s=>esc(fixRuby(s)).replace(/\[([^\[\]|]+)\|([^\[\]|]+)\]/g,'<ruby>$1<rt>$2</rt></ruby>');
  const day=()=>typeof today==='function'?today():new Date().toISOString().slice(0,10);
  const shuffle=(a,rand=Math.random)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 
@@ -34,7 +36,7 @@ const GrammarDrill=(()=>{
  }
  const targetInfo=id=>{const g=grammar.find(x=>x.id===id);return g?{id:g.id,pattern:g.pattern,meaning:str(g.meaning)}:null;};
 
- const SYSTEM='Bạn là người ra đề thi JLPT N3 phần 文法 cho người Việt học tiếng Nhật. Luôn trả về đúng một JSON object, không markdown. Đề tự soạn, không sao chép đề thi thật, câu tiếng Nhật tự nhiên như đề JLPT chính thức. Mỗi câu hỏi chỉ có DUY NHẤT một đáp án đúng; các phương án sai phải trông hợp lý (cùng loại từ, gần nghĩa, sai thể chia, sai trợ từ…) nhưng chắc chắn sai trong ngữ cảnh. Trước khi trả lời, tự kiểm tra lại từng đáp án và đảm bảo không có phương án sai nào cũng đúng. Ghi Furigana dạng [漢字|かな] cho mọi từ có kanji trong câu hỏi, phương án và đoạn văn; okurigana để ngoài ngoặc, ví dụ [食|た]べる; không dùng HTML. Phần giải thích viết bằng tiếng Việt, tên thể và thuật ngữ bằng tiếng Việt (V thể từ điển, V thể て, V thể ない, danh từ, tính từ い/な…), giữ nguyên mẫu tiếng Nhật. Giải thích gồm: cấu trúc và ý nghĩa mẫu ngữ pháp đúng, vì sao phương án đúng phù hợp ngữ cảnh, vì sao từng phương án sai không dùng được.';
+ const SYSTEM='Bạn là người ra đề thi JLPT N3 phần 文法 cho người Việt học tiếng Nhật. Luôn trả về đúng một JSON object, không markdown. Đề tự soạn, không sao chép đề thi thật, câu tiếng Nhật tự nhiên như đề JLPT chính thức. Mỗi câu hỏi chỉ có DUY NHẤT một đáp án đúng; các phương án sai phải trông hợp lý (cùng loại từ, gần nghĩa, sai thể chia, sai trợ từ…) nhưng chắc chắn sai trong ngữ cảnh. Trước khi trả lời, tự kiểm tra lại từng đáp án và đảm bảo không có phương án sai nào cũng đúng. Ghi Furigana dạng [漢字|かな] cho mọi từ có kanji trong câu hỏi, phương án và đoạn văn; mỗi cặp ngoặc chỉ có ĐÚNG MỘT dấu | và cách đọc của cả từ viết liền, ví dụ [先生|せんせい], [指導者|しどうしゃ], tuyệt đối không tách thành [先生|せん|せい]; okurigana để ngoài ngoặc, ví dụ [食|た]べる; không dùng HTML. Phần giải thích viết bằng tiếng Việt, tên thể và thuật ngữ bằng tiếng Việt (V thể từ điển, V thể て, V thể ない, danh từ, tính từ い/な…), giữ nguyên mẫu tiếng Nhật. Giải thích gồm: cấu trúc và ý nghĩa mẫu ngữ pháp đúng, vì sao phương án đúng phù hợp ngữ cảnh, vì sao từng phương án sai không dùng được.';
  const TARGET_RULE=t=>t.length?'Câu hỏi thứ i (i từ 0) phải kiểm tra đúng mẫu targets[i]; trường "target" ghi đúng id của mẫu đó. Mẫu có thể chia theo ngữ cảnh nhưng phải đúng cấu trúc và nghĩa ghi trong kho.':'Kho ngữ pháp trống: tự chọn 5 mẫu ngữ pháp N3 khác nhau, trường "target" ghi tên mẫu.';
  const PROMPT={
   form:t=>({task:'問題1 文法形式の判断: 5 câu trắc nghiệm, mỗi câu có đúng một chỗ trống ghi là （　） (ngoặc toàn góc chứa một khoảng trắng toàn góc). Chỗ trống là phần ngữ pháp của mẫu mục tiêu.',rule:TARGET_RULE(t),targets:t,format:{questions:[{target:'id mẫu',stem:'câu tiếng Nhật có đúng một （　）',options:['4 phương án khác nhau, không đánh số'],answer:'chỉ số 0-3 của phương án đúng',translation:'dịch tiếng Việt câu hoàn chỉnh',explanation:'giải thích'}]}}),
