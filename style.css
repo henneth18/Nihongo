@@ -210,3 +210,13 @@ mark.form-hl{background:var(--sage);color:var(--green);font-weight:700;border-ra
 .sync-dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--muted)}.sync-dot.ok{background:var(--green)}.sync-dot.bad{background:#c9625e}.sync-dot.busy{background:var(--accent)}
 #sync .sync-row,#syncOn .row{margin-top:8px;align-items:stretch}#sync .sync-row input,#sync .sync-row button,#syncOn .row button{margin:0}#syncStatus{margin:12px 0}#syncStatus:empty{margin:0}#sync .settings>.muted,.sync-list+.muted{margin-top:12px}#syncStatus.sync-bad{color:#c9625e}
 @media(max-width:760px){.sync-row{flex-direction:column}}
+
+/* Nút đồng bộ nổi, nằm giữa nút furigana và nút về đầu trang */
+#syncFab.sync-fab{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:29;width:48px;height:48px;min-width:48px;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--green);box-shadow:0 3px 16px #0002;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background .16s ease,transform .12s ease}
+#syncFab.sync-fab[hidden]{display:none}#syncFab.sync-fab:hover{background:var(--sage)}#syncFab.sync-fab:active{transform:scale(.93)}
+#syncFab.busy{cursor:progress}#syncFab.busy svg{animation:sync-spin 1s linear infinite}@keyframes sync-spin{to{transform:rotate(-360deg)}}
+.sync-fab-dot{display:none;position:absolute;top:3px;right:3px;width:10px;height:10px;border-radius:50%;background:#c9625e;border:2px solid var(--paper);box-sizing:content-box}#syncFab.bad .sync-fab-dot{display:block}
+#syncFab:not([hidden])~#backToTop.back-to-top,#backToTop.back-to-top:has(~#syncFab:not([hidden])){bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+.sync-toast{position:fixed;right:calc(74px + env(safe-area-inset-right,0px));bottom:calc(83px + env(safe-area-inset-bottom,0px));z-index:31;max-width:min(300px,calc(100vw - 100px));padding:8px 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 3px 16px #0002;font-size:13px;line-height:1.5;opacity:0;visibility:hidden;transform:translateX(6px);transition:opacity .2s ease,transform .2s ease,visibility .2s}
+.sync-toast.show{opacity:1;visibility:visible;transform:none}.sync-toast.bad{border-color:#c9625e}
+@media (prefers-reduced-motion:reduce){#syncFab.sync-fab,.sync-toast{transition:none}#syncFab.busy svg{animation-duration:4s}}

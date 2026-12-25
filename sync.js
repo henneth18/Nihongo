@@ -53,6 +53,7 @@ const DriveSync=(()=>{
  const typing=()=>{const a=document.activeElement;return !!a&&!a.closest('#sync')&&/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)&&!['radio','checkbox','button'].includes(a.type);};
 
  async function applyDocs(next){
+  const draft={mode:mode(),step:state.step,open:!state.lesson,topic:$('topic').value,known:state.studyTopics[mode()]||'',text:$('sourceText').value};
   if(next.progress){
    const before={step:state.step,lesson:state.lesson};
    state=upgradeState({...next.progress.progress,furigana:state.furigana});answers=state.answers;localStorage.setItem(DRILL,JSON.stringify(next.progress.drill));
@@ -61,6 +62,7 @@ const DriveSync=(()=>{
   }
   if(next.library)await LocalEngine.replaceLibrary(next.library);
   await loadLibrary();chooseFocus();renderStudy();restoreReadingDraft();$('topic').value=state.studyTopics[mode()]||(mode()==='read'?$('topic').value:'');
+  if(draft.open&&!state.lesson&&draft.mode===mode()&&draft.step===state.step){if(draft.topic&&draft.topic!==draft.known)$('topic').value=draft.topic;if(draft.text)$('sourceText').value=draft.text;}
   if(next.library&&state.lesson)ensureVocab(state.lesson,true);
   if(view==='history')renderHistory();if(view==='vocabulary')renderNotebook();if(view==='library')renderLibrary();
  }
@@ -129,8 +131,19 @@ const DriveSync=(()=>{
  async function render(){
   el('syncOff').hidden=!!endpoint;el('syncSetup').hidden=!endpoint||!!link;el('syncOn').hidden=!endpoint||!link;
   if(link){el('syncFolder').textContent=link.name||'Thư mục Google Drive';el('syncOpen').href=url();el('syncLast').textContent=link.last?'Đồng bộ lần cuối: '+new Date(link.last).toLocaleString('vi-VN'):'Chưa đồng bộ lần nào';el('syncDot').className='sync-dot'+(running?' busy':bad?' bad':link.last?' ok':'');el('syncNow').disabled=!!running;}
+  const fab=el('syncFab');fab.hidden=!endpoint;fab.classList.toggle('busy',!!running);fab.classList.toggle('bad',!!link&&!running&&bad);fab.setAttribute('aria-busy',String(!!running));
+  fab.title=!link?'Đồng bộ (chưa kết nối thư mục)':running?'Đang đồng bộ…':'Đồng bộ ngay'+(link.last?' · lần cuối '+new Date(link.last).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'');
   note();let b=null;try{b=await get('backup');}catch{}el('syncRestore').hidden=!b||!endpoint;
  }
+ let toastTimer;
+ function toast(text,problem=false){const t=el('syncToast');clearTimeout(toastTimer);t.textContent=text;t.classList.toggle('bad',problem);t.classList.add('show');toastTimer=setTimeout(()=>{t.classList.remove('show');toastTimer=setTimeout(()=>t.textContent='',250);},problem?6000:2500);}
+ // Nút nổi: đã kết nối thì đồng bộ ngay tại chỗ, chưa kết nối thì đưa tới ô dán link.
+ async function quick(){
+  if(!link){setView('sync');window.scrollTo({top:0});el('syncUrl').focus({preventScroll:true});toast('Dán link thư mục Google Drive để bắt đầu.');return;}
+  if(el('syncFab').dataset.waiting)return;el('syncFab').dataset.waiting='1';
+  try{if(running)await running;await sync();toast(message||'✓ Đã đồng bộ',!!message);}finally{delete el('syncFab').dataset.waiting;}
+ }
+ el('syncFab').onclick=quick;
  el('syncConnect').onclick=connect;el('syncUrl').onkeydown=e=>{if(e.key==='Enter')connect();};
  el('syncNow').onclick=()=>sync();el('syncDisconnect').onclick=disconnect;el('syncRestore').onclick=restore;
  el('syncCopy').onclick=async()=>{try{await navigator.clipboard.writeText(url());message='Đã sao chép link. Dán link này vào tab Đồng bộ trên thiết bị khác.';}catch{message=url();}bad=false;note();};
