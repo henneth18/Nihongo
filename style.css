@@ -185,3 +185,8 @@ mark.form-hl{background:var(--sage);color:var(--green);font-weight:700;border-ra
 .gd-opt:has(input:checked){border-color:var(--green);background:var(--sage)}.gd-opt.correct,.gd-opt.correct:has(input:checked){border-color:var(--green);background:var(--sage);box-shadow:inset 0 0 0 1px var(--green)}.gd-opt.wrong,.gd-opt.wrong:has(input:checked){border-color:#c9625e;background:#c9625e1f}.gd-opt input:disabled{cursor:default}
 .gd-result{margin-top:12px;padding:12px 15px;border-radius:10px;background:var(--bg);border-left:4px solid var(--green)}.gd-result.ng{border-left-color:#c9625e}.gd-result p{margin:6px 0;font-size:14px}.gd-result .jp{font-size:17px;line-height:2}.gd-expl{white-space:pre-wrap}
 .gd-passage{margin:12px 0;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}.gd-passage h4{margin:0 0 6px;font-size:18px}.gd-passage .jp{font-size:18px;line-height:2.2}.gd-trans p{margin-top:6px;font-size:14px}
+
+/* Liên kết tới Kho ngữ pháp */
+.gram-link{cursor:pointer;text-decoration:underline dotted;text-decoration-thickness:1px;text-underline-offset:4px;border-radius:4px}.gram-link:hover{text-decoration-style:solid}.gram-link:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.gram-back{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:14px 2px;scroll-margin-top:12px}.libraryitem.gram-target{border-left:4px solid var(--green);padding-left:12px;background:var(--bg)}.libraryitem[hidden]{display:none}
+.gd-result .chip{white-space:normal}
