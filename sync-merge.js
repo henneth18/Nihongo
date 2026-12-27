@@ -140,6 +140,6 @@ const SyncMerge=(()=>{
   if(!isObj(x)||!Array.isArray(x.grammar)||!Array.isArray(x.known_vocab)||!x.grammar.every(g=>isObj(g)&&['id','pattern','meaning'].every(k=>typeof g[k]==='string'))||!x.known_vocab.every(v=>isObj(v)&&typeof v.headword==='string'&&Array.isArray(v.keys)))throw Error('BAD_FILE');
   return {format:'nihongo-library-v1',grammar:x.grammar.map(g=>({...g,page:num(g.page)})),known_vocab:x.known_vocab,sources:Array.isArray(x.sources)?x.sources:[],imports:Array.isArray(x.imports)?x.imports:[]};
  }
- return {eq,merge,mergeDrill,cleanLibrary,cleanProgress,
+ return {eq,merge,mergeDrill,state:mergeProgress,cleanLibrary,cleanProgress,
   sameJob,progress:mergeProgressDoc,library:mergeLibrary};
 })();

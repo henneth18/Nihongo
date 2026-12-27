@@ -19,11 +19,20 @@ const GrammarDrill=(()=>{
  const day=()=>typeof today==='function'?today():new Date().toISOString().slice(0,10);
  const shuffle=(a,rand=Math.random)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 
- function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x&&typeof x==='object')return {history:{},counts:{},...x};}catch{}return {history:{},counts:{}};}
+ let savedRaw=null;
+ function load(){try{savedRaw=localStorage.getItem(KEY);const x=JSON.parse(savedRaw||'null');if(x&&typeof x==='object')return {history:{},counts:{},...x};}catch{}return {history:{},counts:{}};}
  let data=load(),busy=false,grammar=[];
- function save(){try{localStorage.setItem(KEY,JSON.stringify(data));return true;}catch(e){setStatus('Không lưu được bài luyện: '+e.message);return false;}}
+ // Tab khác vừa ghi: gộp vào trước khi lưu, không đè mất.
+ function takeOtherTab(){
+  let raw;try{raw=localStorage.getItem(KEY);}catch{return false;}if(!raw||raw===savedRaw)return false;
+  try{const theirs={history:{},counts:{},...JSON.parse(raw)},base=savedRaw?{history:{},counts:{},...JSON.parse(savedRaw)}:undefined;const out=SyncMerge.mergeDrill(base,data,theirs);data={date:day(),targets:null,sections:[null,null,null],answers:{},submitted:[false,false,false],...out};savedRaw=raw;return true;}catch{return false;}
+ }
+ function save(){takeOtherTab();try{const raw=JSON.stringify(data);localStorage.setItem(KEY,raw);savedRaw=raw;return true;}catch(e){setStatus('Không lưu được bài luyện: '+e.message);return false;}}
  function fresh(){data={history:data.history||{},counts:data.counts||{},date:day(),targets:null,sections:[null,null,null],answers:{},submitted:[false,false,false]};}
- if(data.date!==day())fresh();
+ // Bộ đề cũ được giữ tới khi bấm tạo bài mới: làm qua 0 giờ vẫn nộp được và vẫn xem lại được lời giải.
+ const old=()=>data.date!==day(),empty=()=>!data.sections?.some(Boolean);
+ function roll(){if(old()&&empty())fresh();}
+ roll();
 
  // Random từ toàn bộ kho (không giới hạn ở 5 mẫu trọng tâm), ưu tiên mẫu đã luyện ít lần.
  function pickTargets(rows){
@@ -64,6 +73,7 @@ const GrammarDrill=(()=>{
  function setStatus(t){const el=$g('gdStatus');if(el)el.textContent=t;}
  async function generate(){
   if(busy)return;if(typeof hasAIConfig==='function'&&!hasAIConfig()){setStatus('Cần nhập API key Gemini trong Cài đặt AI để tạo bài.');return;}
+  if(old()){const left=data.sections.filter((s,i)=>s&&!data.submitted[i]).length;if(left&&!confirm(`Bộ đề ngày ${shortDay(data.date)} còn ${left} phần chưa nộp. Thay bằng bộ đề hôm nay?`))return;fresh();save();}
   busy=true;render();const when=data.date;
   try{
    const lib=await LocalEngine.loadLib();grammar=Array.isArray(lib?.grammar)?lib.grammar:[];
@@ -87,6 +97,7 @@ const GrammarDrill=(()=>{
   if(data.submitted.every(Boolean)&&!data.history[data.date]){let correct=0,total=0;data.sections.forEach((s,a)=>s.items.forEach((it,b)=>{total++;if(data.answers[a+'-'+b]===answerOf(s,it))correct++;}));data.history[data.date]={correct,total};for(const id of new Set(data.targets||[]))data.counts[id]=(data.counts[id]||0)+1;}
   save();render();$g('gdSection'+i)?.scrollIntoView({behavior:'smooth',block:'start'});}
  function choose(i,j,k){if(data.submitted[i])return;data.answers[i+'-'+j]=k;save();}
+ const shortDay=d=>d.split('-').reverse().slice(0,2).join('/');
  function regenerate(){if(busy)return;if(!confirm('Tạo bộ đề mới cho hôm nay? Bài và đáp án hiện tại sẽ bị thay thế, kết quả đã lưu trong lịch sử được giữ nguyên.'))return;fresh();save();render();generate();}
 
  function grammarChip(id){const g=targetInfo(id);return `<span class="chip" title="${esc(g?.meaning||'')}">Ngữ pháp: ${GrammarLink.name(g?g.pattern:id||'bổ sung',g?.id,jp(g?g.pattern:id||'bổ sung'))}${g?.meaning?' — '+esc(g.meaning):''}</span>`;}
@@ -127,12 +138,13 @@ const GrammarDrill=(()=>{
   const passage=type==='passage'?`<div class="gd-passage">${sec.title?`<h4 class="jp" lang="ja">${jp(sec.title)}</h4>`:''}<div class="jp" lang="ja">${jp(sec.passage).replace(/\{\{([1-5])\}\}/g,'<span class="gd-blank">　$1　</span>').replace(/\n/g,'<br>')}</div>${done?`<details class="gd-trans"><summary>Dịch đoạn văn</summary><p>${esc(sec.translation)}</p></details>`:''}</div>`:'';
   return `<div class="panel gd-section" id="gdSection${i}"><div class="sectionhead"><div><span class="eyebrow">${info.label} · ${esc(info.jp)}</span><h3>${esc(info.name)}</h3></div>${done?`<span class="gd-score">${score}/${PER}</span>`:''}</div><p class="muted">${esc(info.guide)}</p>${passage}${sec.items.map((it,j)=>question(i,j,it,sec)).join('')}${done?'':`<div class="row"><button type="button" class="primary" data-gd-submit="${i}">Nộp bài ${info.label}</button></div>`}</div>`;}
  function render(){
-  const root=$g('grammarDrill');if(!root)return;if(data.date!==day()){fresh();save();}
-  const made=data.sections.filter(Boolean).length,all=made===3,h=data.history[data.date];
+  const root=$g('grammarDrill');if(!root)return;if(!busy)roll();
+  const past=old(),made=data.sections.filter(Boolean).length,all=made===3&&!past,h=data.history[data.date],left=data.sections.filter((s,i)=>s&&!data.submitted[i]).length;
   const recent=Object.entries(data.history).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,7);
-  $g('gdHead').innerHTML=`<div class="sectionhead"><div><span class="eyebrow">${esc(data.date)} · 3 DẠNG · ${PER*3} CÂU</span><h3>Luyện ngữ pháp hôm nay</h3></div><div class="row compact">${all?`<button type="button" class="secondary" id="gdRegen" ${busy?'disabled':''}>Tạo bộ đề khác</button>`:`<button type="button" class="primary" id="gdGen" ${busy?'disabled':''}>${made?'Tiếp tục tạo bài':'Tạo bài hôm nay'}</button>`}</div></div>
+  $g('gdHead').innerHTML=`<div class="sectionhead"><div><span class="eyebrow">${esc(day())} · 3 DẠNG · ${PER*3} CÂU</span><h3>Luyện ngữ pháp hôm nay</h3></div><div class="row compact">${all?`<button type="button" class="secondary" id="gdRegen" ${busy?'disabled':''}>Tạo bộ đề khác</button>`:`<button type="button" class="primary" id="gdGen" ${busy?'disabled':''}>${made&&!past?'Tiếp tục tạo bài':'Tạo bài hôm nay'}</button>`}</div></div>
    <p class="muted">Mỗi ngày 3 dạng bài như phần 文法 của đề JLPT, mỗi dạng 5 câu. Mẫu ngữ pháp được chọn ngẫu nhiên từ toàn bộ kho ngữ pháp (${grammar.length||'…'} mẫu), ưu tiên mẫu bạn luyện ít. Mỗi câu có giải thích sau khi nộp bài.</p>
-   ${h?`<p class="gd-total">Kết quả hôm nay: <b>${h.correct}/${h.total}</b> câu đúng</p>`:''}
+   ${past?`<p class="gd-past">Bên dưới là bộ đề ngày <b>${shortDay(data.date)}</b>${left?`, còn ${left} phần chưa nộp`:''}. Bạn vẫn có thể ${left?'làm tiếp':'xem lại lời giải'}. Bấm <b>Tạo bài hôm nay</b> khi muốn chuyển sang bộ đề mới.</p>`:''}
+   ${h?`<p class="gd-total">Kết quả ${past?'ngày '+shortDay(data.date):'hôm nay'}: <b>${h.correct}/${h.total}</b> câu đúng</p>`:''}
    ${recent.length?`<details><summary>Lịch sử 7 ngày gần nhất</summary>${recent.map(([d,x])=>`<div class="historyrow"><span>${esc(d)}</span><span>${x.correct}/${x.total}</span></div>`).join('')}</details>`:''}`;
   $g('gdSections').innerHTML=data.targets||made?[0,1,2].map(section).join(''):'';
   $g('gdGen')?.addEventListener('click',generate);$g('gdRegen')?.addEventListener('click',regenerate);
@@ -140,7 +152,9 @@ const GrammarDrill=(()=>{
   root.querySelectorAll('[data-gd-submit]').forEach(b=>b.addEventListener('click',()=>submit(Number(b.dataset.gdSubmit))));
  }
  LocalEngine.loadLib().then(l=>{grammar=Array.isArray(l?.grammar)?l.grammar:[];render();}).catch(()=>render());
- document.querySelector('.nav[data-view="grammarPractice"]')?.addEventListener('click',()=>{LocalEngine.loadLib().then(l=>{grammar=Array.isArray(l?.grammar)?l.grammar:[];render();}).catch(()=>render());});
+ document.querySelector('.nav[data-view="grammarPractice"]')?.addEventListener('click',()=>{if(!busy)takeOtherTab();LocalEngine.loadLib().then(l=>{grammar=Array.isArray(l?.grammar)?l.grammar:[];render();}).catch(()=>render());});
  render();
- return {render,generate,normalize,renumber,pickTargets,busy:()=>busy,reload:()=>{data=load();if(data.date!==day())fresh();render();}};
+ return {render,generate,normalize,renumber,pickTargets,busy:()=>busy,reload:()=>{data=load();if(!data.sections)fresh();render();},
+  backup:()=>JSON.parse(JSON.stringify(data)),restore:x=>{if(!x||typeof x!=='object'||!x.history||typeof x.history!=='object')return;const n=v=>Number.isFinite(v)?v:0;data={counts:{},...x,history:Object.fromEntries(Object.entries(x.history).filter(([k,v])=>/^\d{4}-\d{2}-\d{2}$/.test(k)&&v).map(([k,v])=>[k,{correct:n(v.correct),total:n(v.total)}]))};if(!/^\d{4}-\d{2}-\d{2}$/.test(data.date)||!Array.isArray(data.sections)||!data.answers||!Array.isArray(data.submitted))fresh();savedRaw=localStorage.getItem(KEY);save();}};
+
 })();

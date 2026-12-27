@@ -126,14 +126,37 @@ const GrammarView=(()=>{
   }
   close();return out;
  }
+ // Nội dung rút từ slide: bày theo mục cố định Ý nghĩa, Cấu trúc, Cách chia, Lưu ý, Ví dụ, Luyện tập.
+ const ja=(s,links=true)=>{const t=typeof GrammarLink==='object'&&links?GrammarLink.prose(s,{furigana:true}):esc(s).replace(/\[([^\[\]|]+)\|([^\[\]|]+)\]/g,'<ruby>$1<rt>$2</rt></ruby>');return t.replace(/\n/g,'<br>');};
+ const SIGN={ok:'○',ng:'✕',ex:'例'};
+ function noteList(rows){let out='';for(const n of rows)out+=n.sign!==undefined?`<li class="gv-l2 gv-say${n.sign==='ng'?' ng':''}"><span class="gv-sign">${SIGN[n.sign]||''}</span><span class="jp" lang="ja">${ja(n.text)}</span></li>`:`<li class="gv-l${n.level||0}">${text(n.text)}</li>`;return `<ul class="gv-list">${out}</ul>`;}
+ const wordList=words=>words?.length?`<ul class="gv-words">${words.map(w=>`<li><b class="jp" lang="ja">${ja(w.ja,false)}</b>${w.han?` <span class="gv-han">${esc(w.han)}</span>`:''} ${esc(w.vi)}</li>`).join('')}</ul>`:'';
+ function structureHtml(f){
+  if(f.pairs)return `<div class="gv-formula gv-pairs" lang="ja">${f.pairs.map(([a,b])=>`<span class="gv-item slot">${esc(a)}</span>${plus}<span class="gv-item">${esc(b)}</span>`).join('')}</div>`;
+  const col=(items,side)=>items.length?`<span class="gv-col ${side}${items.length>1?' many':''}">${items.map(x=>`<span class="gv-item${side==='left'?' slot':''}">${esc(x)}</span>`).join('')}</span>`:'';
+  return `<div class="gv-formula" lang="ja">${[col(f.left,'left'),col(f.right,'right'),col(f.tail,'left')].filter(Boolean).join(plus)}</div>`;
+ }
+ function slideHtml(d){
+  // Hai phần: lý thuyết và câu mẫu. Màn hình rộng đặt cạnh nhau, màn hình thường nối tiếp.
+  const label=t=>`<div class="gv-label">${t}</div>`;let out='',theory='';
+  if(d.meaning.length||d.notes.length)out+=label('Ý nghĩa')+d.meaning.map(m=>`<p class="gv-mean">${text(m.text)}</p>`).join('')+(d.notes.length?noteList(d.notes):'');
+  if(d.structure.length)out+=label('Cấu trúc')+d.structure.map(structureHtml).join('');
+  if(d.conj.length)out+=label('Cách chia')+`<ul class="gv-conj">${d.conj.map(c=>`<li lang="ja">${c.from?`<span class="jp">${ja(c.from,false)}</span><span class="gv-to" aria-label="thành">→</span>`:''}<b class="jp">${ja(c.to,false)}</b></li>`).join('')}</ul>`;
+  if(d.caution.length)out+=label('Lưu ý')+noteList(d.caution);
+  theory=out;out='';
+  if(d.examples.length)out+=label('Ví dụ')+`<ol class="gv-ex">${d.examples.map(e=>`<li><div class="jp" lang="ja">${ja(e.ja)}</div>${e.vi?`<p>${text(e.vi)}</p>`:''}${wordList(e.words)}</li>`).join('')}</ol>`;
+  const total=d.practice.reduce((n,p)=>n+p.items.length,0);
+  if(total)out+=`<details class="gv-practice"><summary>Luyện tập · ${total} câu</summary>${d.practice.map(p=>`${p.task?`<p class="gv-task">${text(p.task)}</p>`:''}<ol class="gv-ex">${p.items.map(q=>`<li>${q.q?`<div class="gv-ask${/[\p{Script=Latin}]{2}/u.test(q.q)?'':' jp'}">${ja(q.q)}</div>`:''}${q.options?.length?`<div class="gv-opts jp" lang="ja">${q.options.map((o,i)=>`<span>${i+1}. ${ja(o,false)}</span>`).join('')}</div>`:''}${wordList(q.words)}${q.a?`<details class="gv-answer"><summary>Xem đáp án</summary><div class="jp" lang="ja">${ja(q.a)}</div></details>`:''}</li>`).join('')}</ol>`).join('')}</details>`;
+  return [theory,out].filter(Boolean).map(x=>`<div class="gv-part">${x}</div>`).join('');
+ }
  const cache=new Map();
  function render(item){
   const context=String(item?.context||'');if(!context.trim())return '<p class="muted">Mẫu này chưa có phần giải thích.</p>';
   const key=item.pattern+'\n'+context;let body=cache.get(key);
-  if(body===undefined){try{body=html(context,item.pattern);}catch(e){console.error(e);body='';}if(cache.size>2000)cache.clear();cache.set(key,body);}
+  if(body===undefined){try{body=typeof GrammarSlide==='object'&&GrammarSlide.matches(context)?slideHtml(GrammarSlide.parse(context,item.pattern)):html(context,item.pattern);}catch(e){console.error(e);body='';}if(cache.size>2000)cache.clear();cache.set(key,body);}
   else if(typeof GrammarLink==='object')GrammarLink.prose('');
   if(!body)return `<pre>${esc(context)}</pre>`;
-  return `<div class="gv">${body}</div><details class="gv-raw"><summary>Văn bản gốc</summary><pre>${esc(context)}</pre></details>`;
+  return `<div class="gv${body.startsWith('<div class="gv-part')?' gv-slide':''}">${body}</div><details class="gv-raw"><summary>Văn bản gốc</summary><pre>${esc(context)}</pre></details>`;
  }
- return {render,parse,spacing,html};
+ return {render,parse,spacing,html,reset:()=>cache.clear()};
 })();

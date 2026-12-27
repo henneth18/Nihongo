@@ -540,7 +540,9 @@ const FuriRules=(()=>{
  function existing(p,a,b){let r='',pos=a;for(const t of p.spans){if(t.b<=a||t.a>=b)continue;if(t.a<a||t.b>b)return null;const gap=hira(p.text.slice(pos,t.a));if(gap&&!kana.test(gap)||!kana.test(t.r))return '';r+=gap+t.r;pos=t.b;}const gap=hira(p.text.slice(pos,b));return gap&&!kana.test(gap)?'':r+gap;}
  const seg=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
  const wordsByFirst=new Map();for(const w of words.keys()){if(!wordsByFirst.has(w[0]))wordsByFirst.set(w[0],[]);wordsByFirst.get(w[0]).push(w);}for(const v of wordsByFirst.values())v.sort((a,b)=>b.length-a.length);
- function correct(s){if(typeof s!=='string'||!s||!/[\p{Script=Han}々〆0-9０-９]/u.test(s))return s;const p=parse(s),t=p.text;if(t.length>50000)return s;const candidates=[];let boundaries=new Set([0,t.length]);if(seg)for(const x of seg.segment(t)){boundaries.add(x.index);boundaries.add(x.index+x.segment.length);}
+ // [先生|せん|せい] → [先生|せんせい]
+ const join=s=>typeof s==='string'&&s.includes('|')?s.replace(/\[([^\[\]|]+)((?:\|[^\[\]|]*){2,})\]/g,(_,b,r)=>'['+b+'|'+r.split('|').join('')+']'):s;
+ function correct(s){s=join(s);if(typeof s!=='string'||!s||!/[\p{Script=Han}々〆0-9０-９]/u.test(s))return s;const p=parse(s),t=p.text;if(t.length>50000)return s;const candidates=[];let boundaries=new Set([0,t.length]);if(seg)for(const x of seg.segment(t)){boundaries.add(x.index);boundaries.add(x.index+x.segment.length);}
   function put(a,b,rs,kind){if(!rs?.length)return;const old=existing(p,a,b);if(old===null)return;if(rs.length>1&&old&&rs.includes(old))return;if(kind==='number'&&old&&rs.some(r=>r.replace(/はっ([こかきけこう])/g,'はち$1').replace(/はっぽん/g,'はちほん').replace(/はっぴき/g,'はちひき')===old||(!/(?:つ$|日|月)/.test(t.slice(a,b))&&r.replace(/なな/g,'しち')===old)))return; // Preserve accepted alternate readings.
    if(kind==='word'&&rs.length>1)return; // Unknown context: do not guess.
    if(kind==='number'&&rs.length>1&&['ついたち','いちにち'].every(x=>rs.includes(x)))return;
@@ -568,7 +570,7 @@ const FuriRules=(()=>{
   if(!candidates.length)return s;const patches=[...p.spans.filter(x=>!candidates.some(c=>x.a<c.b&&x.b>c.a)).map(x=>({...x,raw:x.raw})),...candidates.map(c=>({...c,raw:'['+t.slice(c.a,c.b)+'|'+c.r+']'}))].sort((a,b)=>a.a-b.a);let out='',pos=0;for(const x of patches){if(x.a<pos)return s;out+=t.slice(pos,x.a)+x.raw;pos=x.b;}out+=t.slice(pos);return strip(out)===t?out:s;
  }
  function reading(word,current=''){const s=correct(current&&kana.test(hira(current))?'['+word+'|'+current+']':word);const p=parse(s);return existing(p,0,p.text.length)||current;}
- return {correct,reading,number,cardinal,counter,words,counters,official,extra};
+ return {correct,join,reading,number,cardinal,counter,words,counters,official,extra};
 })();
 
 'use strict';
