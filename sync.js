@@ -11,6 +11,7 @@ const DriveSync=(()=>{
   NOT_SHARED:'Thư mục đang ở chế độ riêng tư. Hãy đổi thành "Bất kỳ ai có đường liên kết" và chọn "Người chỉnh sửa".',
   READ_ONLY:'Thư mục mới cho phép xem. Hãy đổi quyền của đường liên kết thành "Người chỉnh sửa".',
   BAD_FILE:'File đồng bộ trong thư mục bị hỏng hoặc đã bị sửa tay. Dữ liệu trên máy này vẫn nguyên vẹn. Có thể lấy lại bản cũ trong thư mục nihongo-loop-backup.',
+  OLD_BROWSER:'Trình duyệt này quá cũ để đọc dữ liệu đồng bộ. Hãy cập nhật trình duyệt rồi thử lại.',
   BUSY:'Máy chủ đồng bộ đang bận. App sẽ thử lại sau.',CONFLICT:'Thiết bị khác đang lưu cùng lúc. App sẽ thử lại sau.',
   WAIT:'Đang tạo hoặc phân tích bài. App sẽ đồng bộ khi xong.',SERVER:'Máy chủ đồng bộ gặp lỗi. Thử lại sau ít phút.',OFFLINE:'Không kết nối được. Dữ liệu vẫn lưu trên máy này và sẽ đồng bộ khi có mạng.'
  };
@@ -37,6 +38,11 @@ const DriveSync=(()=>{
   let x;try{x=await r.json();}catch{throw fail('SERVER');}
   if(!x?.ok)throw fail(MESSAGES[x?.code]?x.code:'SERVER');return x;
  }
+
+ // Dữ liệu tải về: giải nén rồi kiểm tra. Hỏng thì báo lỗi, không đụng tới dữ liệu trên máy.
+ async function open(k,data){try{return SyncMerge[k==='progress'?'cleanProgress':'cleanLibrary'](await SyncPack.unpack(data));}catch(e){console.error(e);throw fail(e.code==='OLD_BROWSER'?e.code:'BAD_FILE');}}
+ // Mã lần lưu ngắn, vì lịch sử 200 mã đi kèm trong mỗi file.
+ const newRev=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),x=>(x%36).toString(36)).join('');
 
  // Ngày hôm nay do app tự tạo lúc mở, chưa học và chưa chọn gì: để máy kia quyết định.
  const bare=d=>{const {dailyFocus,...x}=d||{};return x;};
@@ -111,16 +117,16 @@ const DriveSync=(()=>{
    const local=await snapshot(base.progress?.data?.job),next={},bases={};
    for(const k of DOCS){
     const f=remote.files[k];if(!f){bases['base:'+k]=undefined;continue;}
-    const data=f.same?base[k].data:SyncMerge[k==='progress'?'cleanProgress':'cleanLibrary'](f.data),b=base[k]?.data;
+    const data=f.same?base[k].data:await open(k,f.data),b=base[k]?.data;
     const mine=local[k];if(k==='progress'&&untouchedToday(b)&&!SyncMerge.eq(data,b))delete mine.progress.days[today()];
     const merged=SyncMerge[k](b,mine,data);if(!SyncMerge.eq(merged,local[k]))next[k]=merged;
-    bases['base:'+k]={rev:f.rev,data,lineage:chain(k).slice(1)};
+    bases['base:'+k]={rev:f.rev,data,lineage:chain(k).slice(1),z:f.same?!!base[k].z:SyncPack.packed(f.data)};
    }
    if(Object.keys(next).length){if(auto&&typing()||analysing()&&!harmless(next))throw fail('WAIT');await applyDocs(next);}
    await put({...bases,...Object.fromEntries(DOCS.map(k=>['pending:'+k,undefined]))});
    const now=await snapshot(next.progress?next.progress.job:local.progress.job),files={},sent={};
    watching=now.progress.job?.run&&now.progress.job.run.id!==Resume.device().id?now.progress.job.run:null;Resume.render();
-   for(const k of DOCS){const b=bases['base:'+k];if(b&&SyncMerge.eq(b.data,now[k]))continue;const rev=crypto.randomUUID();const lineage=b?[b.rev,...b.lineage].slice(0,200):[];files[k]={base:b?.rev||null,rev,lineage,data:now[k],device:link.device};sent[k]={rev,data:now[k],lineage};}
+   for(const k of DOCS){const b=bases['base:'+k];if(b&&SyncMerge.eq(b.data,now[k])&&(b.z||!SyncPack.ok))continue;const rev=newRev();const lineage=b?[b.rev,...b.lineage].slice(0,200):[];files[k]={base:b?.rev||null,rev,lineage,data:await SyncPack.pack(now[k]),device:link.device};sent[k]={rev,data:now[k],lineage,z:SyncPack.ok};}
    if(Object.keys(files).length){
     await put(Object.fromEntries(Object.entries(sent).map(([k,v])=>['pending:'+k,v])));
     try{await call(target,{action:'write',files});}catch(e){if(e.code==='CONFLICT'){await new Promise(r=>setTimeout(r,300+Math.random()*900));continue;}throw e;}
@@ -147,7 +153,7 @@ const DriveSync=(()=>{
    const target=parseFolder(el('syncUrl').value),seen=await call(target,{action:'read',have:{}}),file=seen.files.progress;
    if(busy())throw fail('WAIT');
    if(file){
-    const p=SyncMerge.cleanProgress(file.data).progress,when=new Date(file.savedAt),n=x=>Object.keys(x||{}).length;
+    const p=(await open('progress',file.data)).progress,when=new Date(file.savedAt),n=x=>Object.keys(x||{}).length;
     if(!confirm(`Thư mục "${seen.name}" đã có dữ liệu học: ${n(p.days)} ngày, ${n(p.newVocab)} từ trong sổ${Number.isNaN(+when)?'':', lưu lần cuối '+when.toLocaleString('vi-VN')}.\n\nGộp với dữ liệu trên máy này? Nếu đây không phải dữ liệu của bạn, hãy bấm Hủy.`)){message='Đã hủy kết nối.';return;}
    }
    await forget();await put({backup:{at:Date.now(),docs:await snapshot()}});
