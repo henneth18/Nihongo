@@ -203,7 +203,13 @@ mark.form-hl{background:var(--sage);color:var(--green);font-weight:700;border-ra
 .gv-col{display:inline-flex;flex-direction:column;gap:2px}.gv-col.many.left{border-right:2px solid var(--green);padding-right:14px}.gv-col.many.right{border-left:2px solid var(--green);padding-left:14px}
 .gv-item{font-weight:650}.gv-item.slot{font-weight:500}.gv-plus{color:var(--muted)}
 .gv-example{margin:10px 0;padding:2px 0 2px 14px;border-left:3px solid var(--line)}.gv-example .jp{font-size:18px;line-height:1.9}.gv-example p{margin:0;color:var(--muted)}
-.gv{max-width:860px}.gv-label:first-child{margin-top:12px}.gv-mean{margin:2px 0 6px;font-size:17px;font-weight:650}
+/* Mẫu đang mở: một khung bao ngoài, bên trong phần lý thuyết và phần ví dụ mỗi phần một khung */
+.libraryitem[open]{margin:14px 0;padding:0;border:1px solid color-mix(in srgb,var(--green) 45%,var(--line));border-radius:16px;background:var(--bg)}
+.libraryitem[open]>summary{padding:16px 20px 0;font-size:18px;color:var(--green)}.libraryitem[open]>.source{padding:0 20px 12px}
+.libraryitem>.gv-body{padding:0 14px 14px}.gv-slide{display:grid;gap:14px}
+.gv-part,.libraryitem .gv:not(.gv-slide){min-width:0;padding:8px 22px 20px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
+.libraryitem[open].gram-target{border:2px solid var(--green);padding-left:0}.libraryitem[open] .gv-formula{background:var(--bg)}
+.gv-label:first-child{margin-top:12px}.gv-mean{margin:2px 0 6px;font-size:17px;font-weight:650}
 .gv-list .gv-l0{list-style:none;margin-left:-16px;font-weight:650}.gv-list .gv-say{display:flex;gap:8px;list-style:none;margin-left:0;font-size:16px;line-height:1.9}.gv-say .gv-sign{flex:none;font-size:12px;line-height:30px;font-weight:750;color:var(--green)}.gv-say.ng .gv-sign{color:var(--danger,#a53b38)}.gv-say.ng .jp{color:var(--muted)}
 .gv-list .jp{font-size:inherit;line-height:1.9}.gv-pairs{display:grid;grid-template-columns:auto auto auto;gap:4px 14px}
 .gv-conj{display:grid;gap:4px;margin:6px 0;padding:0;list-style:none}.gv-conj li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:17px;line-height:1.9}.gv-conj .jp{font-size:inherit}.gv-to{color:var(--muted)}
@@ -214,7 +220,7 @@ mark.form-hl{background:var(--sage);color:var(--green);font-weight:700;border-ra
 .libraryitem .gv-practice{margin-top:16px;border-top:1px solid var(--line);padding-top:10px}.libraryitem .gv-practice>summary{font-size:14px;font-weight:700;color:var(--green)}.gv-task{margin:8px 0 0;font-size:13px;color:var(--muted)}
 .libraryitem .gv-answer{margin-top:4px}.libraryitem .gv-answer summary{font-size:13px;font-weight:600;color:var(--green)}
 .settings-actions{gap:10px;align-items:stretch}.settings-actions button{margin-top:0}#settingsStatus{margin-top:10px}
-.libraryitem .gv-raw{margin-top:10px}.libraryitem .gv-raw summary{font-size:12px;font-weight:500;color:var(--muted)}
+.libraryitem .gv-raw{margin:10px 6px 0}.libraryitem .gv-raw summary{font-size:12px;font-weight:500;color:var(--muted)}
 
 /* Tab Đồng bộ */
 .sync-row{display:flex;gap:8px}.sync-row input{flex:1;min-width:0}.sync-help{margin-top:16px}.sync-help ol,.sync-list{margin:8px 0 0;padding-left:22px}.sync-help li,.sync-list li{margin:6px 0}
@@ -257,7 +263,7 @@ main{max-width:3000px;padding-right:88px}
 #lessonVocab{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}#lessonVocab>:not(.wordcard){grid-column:1/-1}#lessonVocab .wordcard{margin:0}
 /* Các tab khác */
 #library,#sync{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}#library>.panel:last-child{grid-column:1/-1}
-#grammarList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;grid-auto-flow:dense}#grammarList .libraryitem[open]{grid-column:1/-1}.gv-slide{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:56px;align-items:start;max-width:1900px}#grammarList>:not(.libraryitem){grid-column:1/-1}
+#grammarList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;grid-auto-flow:dense}#grammarList .libraryitem[open]{grid-column:1/-1}.gv-slide{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:stretch}#grammarList{row-gap:0}#grammarList>:not(.libraryitem){grid-column:1/-1}
 #notebook,#dictSearchResults{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:14px;margin-top:14px}#notebook>:not(.wordcard),#dictSearchResults>:not(.wordcard){grid-column:1/-1}:is(#notebook,#dictSearchResults) .wordcard{margin:0}
 #sync .settings,#settings .settings{max-width:none}#settings .settings{columns:2;column-gap:48px}#settings .settings>:is(label,h3){break-after:avoid}#settings .settings>*{break-inside:avoid}
 #formsDetail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start}#formsDetail>:is(.panel:first-child,.panel:last-child){grid-column:1/-1}
@@ -265,3 +271,4 @@ main{max-width:3000px;padding-right:88px}
 #history>.panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto) 1fr;column-gap:40px}#history>.panel>*{grid-column:1}#history>.panel>#historyList{grid-column:2;grid-row:1/7}#exportProgress{justify-self:start;margin-top:12px}
 }
 @media(min-width:1700px) and (max-width:2215px){#gdSections>:nth-child(3){grid-column:1/-1}}
+@media(max-width:760px){.libraryitem[open]>summary{padding:14px 14px 0;font-size:17px}.libraryitem[open]>.source{padding:0 14px 10px}.libraryitem>.gv-body{padding:0 8px 10px}.gv-part,.libraryitem .gv:not(.gv-slide){padding:4px 14px 16px}.gv-slide{gap:10px}}
