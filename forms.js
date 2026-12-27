@@ -3,7 +3,8 @@
 // Quy ước: [漢字|かな] là Furigana, {…} là phần được tô đậm (đuôi chia hoặc thể đang học).
 const VERB_FORMS=(()=>{
  const R=(group,rule,examples)=>({group,rule,examples});
- const U=(pattern,meaning,usage,example)=>({pattern,meaning,usage,example});
+ const U=(pattern,meaning,usage)=>({pattern,meaning,usage});
+ // Câu ví dụ hiện ngay dưới mẫu có cùng pattern trong phần Cấu trúc sử dụng.
  const S=(pattern,ja,vi)=>({pattern,ja,vi});
  return [
  {id:'masu',name:'Thể ます',jp:'ます形',summary:'Thể lịch sự, dùng khi nói với người trên, người lạ hoặc trong văn phong trang trọng. Phần đứng trước ます (gọi là "gốc ます", 連用形) còn dùng để ghép với rất nhiều cấu trúc khác.',
@@ -13,19 +14,19 @@ const VERB_FORMS=(()=>{
    R('Nhóm 3','Bất quy tắc',[['する','{します}'],['[来|く]る','{[来|き]ます}'],['[勉強|べんきょう]する','[勉強|べんきょう]{します}']])
   ],
   uses:[
-   U('Vます','Làm (hiện tại / tương lai, lịch sự)','Khẳng định lịch sự cho thói quen, sự thật hoặc việc sẽ làm.','[行|い]{きます}'),
-   U('Vません','Không làm','Phủ định lịch sự ở hiện tại / tương lai.','[行|い]{きません}'),
-   U('Vました','Đã làm','Quá khứ lịch sự.','[行|い]{きました}'),
-   U('Vませんでした','Đã không làm','Phủ định quá khứ lịch sự.','[行|い]{きませんでした}'),
-   U('Vましょう','Cùng làm… nào','Rủ rê, kêu gọi cùng làm.','[行|い]{きましょう}'),
-   U('Vましょうか','Để tôi làm… nhé? / Chúng ta làm… nhé?','Đề nghị giúp đỡ hoặc đề xuất cùng làm.','[持|も]{ちましょうか}'),
-   U('Vませんか','Anh/chị có… cùng không?','Mời một cách lịch sự, nhẹ nhàng.','[行|い]{きませんか}'),
-   U('Vたい','Muốn làm','Gốc ます + たい. Nói mong muốn của bản thân; chia như tính từ い.','[行|い]{きたい}'),
-   U('Vに[行|い]く','Đi để làm','Gốc ます + に + 行く/来る/帰る, chỉ mục đích di chuyển.','[買|か]{いに}[行|い]く'),
-   U('Vながら','Vừa… vừa…','Hai hành động diễn ra cùng lúc; hành động chính ở vế sau.','[聞|き]{きながら}'),
-   U('Vやすい / Vにくい','Dễ… / Khó…','Gốc ます + やすい/にくい, đánh giá mức độ dễ hay khó làm.','[読|よ]{みやすい}'),
-   U('Vすぎる','… quá mức','Gốc ます + すぎる, làm quá mức cần thiết.','[食|た]べ{すぎる}'),
-   U('Vなさい','Hãy làm…','Mệnh lệnh nhẹ, cha mẹ nói với con, thầy cô nói với học sinh, đề thi.','[書|か]{きなさい}')
+   U('Vます','Làm (hiện tại / tương lai, lịch sự)','Khẳng định lịch sự cho thói quen, sự thật hoặc việc sẽ làm.'),
+   U('Vません','Không làm','Phủ định lịch sự ở hiện tại / tương lai.'),
+   U('Vました','Đã làm','Quá khứ lịch sự.'),
+   U('Vませんでした','Đã không làm','Phủ định quá khứ lịch sự.'),
+   U('Vましょう','Cùng làm… nào','Rủ rê, kêu gọi cùng làm.'),
+   U('Vましょうか','Để tôi làm… nhé? / Chúng ta làm… nhé?','Đề nghị giúp đỡ hoặc đề xuất cùng làm.'),
+   U('Vませんか','Anh/chị có… cùng không?','Mời một cách lịch sự, nhẹ nhàng.'),
+   U('Vたい','Muốn làm','Gốc ます + たい. Nói mong muốn của bản thân; chia như tính từ い.'),
+   U('Vに[行|い]く','Đi để làm','Gốc ます + に + 行く/来る/帰る, chỉ mục đích di chuyển.'),
+   U('Vながら','Vừa… vừa…','Hai hành động diễn ra cùng lúc; hành động chính ở vế sau.'),
+   U('Vやすい / Vにくい','Dễ… / Khó…','Gốc ます + やすい/にくい, đánh giá mức độ dễ hay khó làm.'),
+   U('Vすぎる','… quá mức','Gốc ます + すぎる, làm quá mức cần thiết.'),
+   U('Vなさい','Hãy làm…','Mệnh lệnh nhẹ, cha mẹ nói với con, thầy cô nói với học sinh, đề thi.')
   ],
   sentences:[
    S('Vます','[毎朝|まいあさ]、コーヒーを{[飲|の]みます}。','Mỗi sáng tôi uống cà phê.'),
@@ -50,19 +51,19 @@ const VERB_FORMS=(()=>{
    R('Nhóm 3','Bất quy tắc',[['します','{する}'],['[来|き]ます','{[来|く]る}']])
   ],
   uses:[
-   U('Vる','Làm (thể thông thường)','Dùng với bạn bè, người thân, trong văn viết, nhật ký.','[行|い]{く}'),
-   U('Vることができる','Có thể làm','Diễn tả năng lực hoặc khả năng do hoàn cảnh cho phép.','[泳|およ]{ぐことができる}'),
-   U('[趣味|しゅみ]はVることです','Sở thích là…','Danh từ hóa động từ bằng こと để nói sở thích.','[読|よ]{むこと}'),
-   U('Vまえに','Trước khi làm','Hành động ở vế sau xảy ra trước hành động V.','[寝|ね]{るまえに}'),
-   U('Vつもりだ','Định làm','Dự định đã suy nghĩ từ trước.','[行|い]{くつもり}'),
-   U('Vことにする','Quyết định làm','Quyết định của chính người nói.','[辞|や]め{ることにする}'),
-   U('Vことになる','Được quyết định là…','Quyết định khách quan, do người khác hoặc tổ chức đưa ra.','[転勤|てんきん]{することになる}'),
-   U('Vようにする','Cố gắng làm (thành thói quen)','Nỗ lực duy trì một việc.','[歩|ある]{くようにする}'),
-   U('Vために','Để làm','Chỉ mục đích có chủ ý, cùng chủ ngữ hai vế.','[合格|ごうかく]{するために}'),
-   U('Vと','Hễ… thì…','Điều kiện tất yếu: sự việc trước xảy ra thì sự việc sau tự nhiên xảy ra.','[押|お]{すと}'),
-   U('Vところだ','Sắp làm','Ngay trước thời điểm bắt đầu hành động.','[出|で]かけ{るところ}'),
-   U('Vかもしれない','Có lẽ sẽ…','Phỏng đoán với mức độ chắc chắn thấp.','[降|ふ]{るかもしれない}'),
-   U('Vはずだ','Chắc chắn là…','Suy luận có căn cứ.','[来|く]{るはず}')
+   U('Vる','Làm (thể thông thường)','Dùng với bạn bè, người thân, trong văn viết, nhật ký.'),
+   U('Vることができる','Có thể làm','Diễn tả năng lực hoặc khả năng do hoàn cảnh cho phép.'),
+   U('[趣味|しゅみ]はVることです','Sở thích là…','Danh từ hóa động từ bằng こと để nói sở thích.'),
+   U('Vまえに','Trước khi làm','Hành động ở vế sau xảy ra trước hành động V.'),
+   U('Vつもりだ','Định làm','Dự định đã suy nghĩ từ trước.'),
+   U('Vことにする','Quyết định làm','Quyết định của chính người nói.'),
+   U('Vことになる','Được quyết định là…','Quyết định khách quan, do người khác hoặc tổ chức đưa ra.'),
+   U('Vようにする','Cố gắng làm (thành thói quen)','Nỗ lực duy trì một việc.'),
+   U('Vために','Để làm','Chỉ mục đích có chủ ý, cùng chủ ngữ hai vế.'),
+   U('Vと','Hễ… thì…','Điều kiện tất yếu: sự việc trước xảy ra thì sự việc sau tự nhiên xảy ra.'),
+   U('Vところだ','Sắp làm','Ngay trước thời điểm bắt đầu hành động.'),
+   U('Vかもしれない','Có lẽ sẽ…','Phỏng đoán với mức độ chắc chắn thấp.'),
+   U('Vはずだ','Chắc chắn là…','Suy luận có căn cứ.')
   ],
   sentences:[
    S('Vる','[明日|あした]、[学校|がっこう]へ{[行|い]く}。','Mai tớ đi học.'),
@@ -90,16 +91,16 @@ const VERB_FORMS=(()=>{
    R('Tính từ な / Danh từ','Thêm じゃない (văn viết: ではない)',[['[静|しず]か','[静|しず]か{じゃない}'],['[学生|がくせい]','[学生|がくせい]{じゃない}']])
   ],
   uses:[
-   U('Vない','Không làm (thông thường)','Phủ định thân mật; quá khứ là Vなかった.','[行|い]{かない}'),
-   U('Vないでください','Xin đừng làm','Yêu cầu, nhắc nhở lịch sự không làm việc gì.','[触|さわ]{らないでください}'),
-   U('Vなければならない','Phải làm','Nghĩa vụ, bắt buộc. Hội thoại: なきゃ / なくちゃ.','[出|だ]{さなければならない}'),
-   U('Vなくてもいい','Không cần làm cũng được','Không có nghĩa vụ phải làm.','[来|こ]{なくてもいい}'),
-   U('Vないほうがいい','Không nên làm','Lời khuyên tránh làm việc gì.','[無理|むり]{しないほうがいい}'),
-   U('Vないで、V2','Không làm… mà (làm V2)','Làm V2 trong trạng thái không làm V.','[朝|あさ]ご[飯|はん]を[食|た]べ{ないで}'),
-   U('Vずに','Không làm… mà (văn viết)','Giống ないで nhưng trang trọng hơn. する → せずに.','[辞書|じしょ]を[使|つか]{わずに}'),
-   U('Vなくて','Vì không… nên…','Nguyên nhân phủ định, vế sau thường là cảm xúc.','[会|あ]{えなくて}'),
-   U('Vないうちに','Trong lúc chưa…, trước khi…','Làm trước khi một trạng thái thay đổi.','[暗|くら]く{ならないうちに}'),
-   U('Vないことにする','Quyết định không làm','Quyết định của bản thân theo hướng phủ định.','[食|た]べ{ないことにする}')
+   U('Vない','Không làm (thông thường)','Phủ định thân mật; quá khứ là Vなかった.'),
+   U('Vないでください','Xin đừng làm','Yêu cầu, nhắc nhở lịch sự không làm việc gì.'),
+   U('Vなければならない','Phải làm','Nghĩa vụ, bắt buộc. Hội thoại: なきゃ / なくちゃ.'),
+   U('Vなくてもいい','Không cần làm cũng được','Không có nghĩa vụ phải làm.'),
+   U('Vないほうがいい','Không nên làm','Lời khuyên tránh làm việc gì.'),
+   U('Vないで、V2','Không làm… mà (làm V2)','Làm V2 trong trạng thái không làm V.'),
+   U('Vずに','Không làm… mà (văn viết)','Giống ないで nhưng trang trọng hơn. する → せずに.'),
+   U('Vなくて','Vì không… nên…','Nguyên nhân phủ định, vế sau thường là cảm xúc.'),
+   U('Vないうちに','Trong lúc chưa…, trước khi…','Làm trước khi một trạng thái thay đổi.'),
+   U('Vないことにする','Quyết định không làm','Quyết định của bản thân theo hướng phủ định.')
   ],
   sentences:[
    S('Vない','[今日|きょう]は[雨|あめ]だから、どこにも{[行|い]かない}。','Hôm nay mưa nên tớ không đi đâu cả.'),
@@ -126,15 +127,15 @@ const VERB_FORMS=(()=>{
    R('Tính từ な / Danh từ','Thêm だった',[['[静|しず]か','[静|しず]か{だった}'],['[雨|あめ]','[雨|あめ]{だった}']])
   ],
   uses:[
-   U('Vた','Đã làm (thông thường)','Quá khứ thân mật.','[見|み]{た}'),
-   U('Vたことがある','Đã từng làm','Kinh nghiệm trong quá khứ.','[行|い]{ったことがある}'),
-   U('Vたほうがいい','Nên làm','Lời khuyên.','[休|やす]{んだほうがいい}'),
-   U('Vたり Vたりする','Lúc thì… lúc thì…, nào là…','Liệt kê vài hành động tiêu biểu, không theo thứ tự.','[見|み]{たり}[買|か]{ったり}する'),
-   U('Vたあとで','Sau khi làm','Trình tự thời gian; nhấn mạnh việc sau.','[食|た]べ{たあとで}'),
-   U('Vたばかりだ','Vừa mới làm','Cảm giác của người nói là việc mới xảy ra chưa lâu.','[来|き]{たばかり}'),
-   U('Vたところだ','Vừa làm xong','Ngay sau khi hành động kết thúc.','[着|つ]{いたところ}'),
-   U('Vたまま','Để nguyên trạng thái…','Giữ nguyên trạng thái sau hành động, thường là điều không bình thường.','つけ{たまま}'),
-   U('Vたら','Nếu / Khi…','Xem chi tiết ở "Thể たら".','[着|つ]{いたら}')
+   U('Vた','Đã làm (thông thường)','Quá khứ thân mật.'),
+   U('Vたことがある','Đã từng làm','Kinh nghiệm trong quá khứ.'),
+   U('Vたほうがいい','Nên làm','Lời khuyên.'),
+   U('Vたり Vたりする','Lúc thì… lúc thì…, nào là…','Liệt kê vài hành động tiêu biểu, không theo thứ tự.'),
+   U('Vたあとで','Sau khi làm','Trình tự thời gian; nhấn mạnh việc sau.'),
+   U('Vたばかりだ','Vừa mới làm','Cảm giác của người nói là việc mới xảy ra chưa lâu.'),
+   U('Vたところだ','Vừa làm xong','Ngay sau khi hành động kết thúc.'),
+   U('Vたまま','Để nguyên trạng thái…','Giữ nguyên trạng thái sau hành động, thường là điều không bình thường.'),
+   U('Vたら','Nếu / Khi…','Xem chi tiết ở "Thể たら".')
   ],
   sentences:[
    S('Vた','[昨日|きのう]、[新|あたら]しい[映画|えいが]を{[見|み]た}。','Hôm qua tớ đã xem phim mới.'),
@@ -161,24 +162,24 @@ const VERB_FORMS=(()=>{
    R('Tính từ な / Danh từ','Thêm で',[['[静|しず]か','[静|しず]か{で}'],['[学生|がくせい]','[学生|がくせい]{で}']])
   ],
   uses:[
-   U('Vてください','Hãy làm… / Xin hãy…','Nhờ vả, yêu cầu, chỉ dẫn một cách lịch sự.','[待|ま]{ってください}'),
-   U('Vている','Đang làm / Đang ở trạng thái…','① Hành động đang diễn ra. ② Trạng thái kết quả còn lưu lại (結婚している). ③ Thói quen, nghề nghiệp.','[読|よ]{んでいる}'),
-   U('Vてもいい','Làm… cũng được','Xin phép hoặc cho phép.','[座|すわ]{ってもいい}'),
-   U('Vてはいけない','Không được làm','Cấm đoán, quy định. Hội thoại: ちゃだめ.','[吸|す]{ってはいけない}'),
-   U('Vてから','Sau khi làm… thì…','Nhấn mạnh thứ tự: xong V rồi mới làm việc sau.','[洗|あら]{ってから}'),
-   U('V1て、V2','Làm V1 rồi làm V2','Nối các hành động theo trình tự thời gian.','[起|お]き{て}、[顔|かお]を[洗|あら]う'),
-   U('Vて (nguyên nhân)','Vì… nên…','Nguyên nhân dẫn tới cảm xúc, trạng thái; vế sau không phải ý chí, mệnh lệnh.','[聞|き]{いて}[驚|おどろ]く'),
-   U('Vてみる','Thử làm','Làm thử để biết kết quả.','[着|き]{てみる}'),
-   U('Vてしまう','Làm xong hết / Lỡ làm mất','① Hoàn thành trọn vẹn. ② Tiếc nuối, lỡ làm. Hội thoại: ちゃう / じゃう.','[忘|わす]れ{てしまう}'),
-   U('Vておく','Làm sẵn, làm trước','Chuẩn bị trước cho mục đích sau, hoặc để nguyên. Hội thoại: とく.','[予約|よやく]{しておく}'),
-   U('Vてある','Đã được làm sẵn (còn nguyên)','Tha động từ + てある: trạng thái do ai đó cố ý tạo ra. Chủ thể là đồ vật + が.','[書|か]{いてある}'),
-   U('Vていく / Vてくる','Đi… / … dần lên; … đến nay','① Hướng di chuyển (rời xa / tiến lại). ② Thay đổi tiếp diễn về tương lai (いく) hoặc từ quá khứ đến nay (くる).','[増|ふ]え{ていく}'),
-   U('Vてあげる','Làm cho (người khác)','Mình làm việc gì đó cho người khác.','[教|おし]え{てあげる}'),
-   U('Vてくれる','(Ai đó) làm cho mình','Người khác làm cho mình hoặc người phía mình; thể hiện biết ơn.','[手伝|てつだ]{ってくれる}'),
-   U('Vてもらう','Được (ai đó) làm cho','Mình nhận hành động từ người khác: AにVてもらう.','[直|なお]{してもらう}'),
-   U('Vてほしい','Muốn (ai đó) làm','Mong muốn người khác làm gì: AにVてほしい.','[来|き]{てほしい}'),
-   U('Vても','Dù có… cũng…','Điều kiện ngược: dù V xảy ra thì kết quả cũng không thay đổi.','[読|よ]{んでも}'),
-   U('Adj くて / で','Vừa… vừa… / Vì… nên…','Nối tính từ, danh từ hoặc chỉ lý do.','[安|やす]{くて}、おいしい')
+   U('Vてください','Hãy làm… / Xin hãy…','Nhờ vả, yêu cầu, chỉ dẫn một cách lịch sự.'),
+   U('Vている','Đang làm / Đang ở trạng thái…','① Hành động đang diễn ra. ② Trạng thái kết quả còn lưu lại (結婚している). ③ Thói quen, nghề nghiệp.'),
+   U('Vてもいい','Làm… cũng được','Xin phép hoặc cho phép.'),
+   U('Vてはいけない','Không được làm','Cấm đoán, quy định. Hội thoại: ちゃだめ.'),
+   U('Vてから','Sau khi làm… thì…','Nhấn mạnh thứ tự: xong V rồi mới làm việc sau.'),
+   U('V1て、V2','Làm V1 rồi làm V2','Nối các hành động theo trình tự thời gian.'),
+   U('Vて (nguyên nhân)','Vì… nên…','Nguyên nhân dẫn tới cảm xúc, trạng thái; vế sau không phải ý chí, mệnh lệnh.'),
+   U('Vてみる','Thử làm','Làm thử để biết kết quả.'),
+   U('Vてしまう','Làm xong hết / Lỡ làm mất','① Hoàn thành trọn vẹn. ② Tiếc nuối, lỡ làm. Hội thoại: ちゃう / じゃう.'),
+   U('Vておく','Làm sẵn, làm trước','Chuẩn bị trước cho mục đích sau, hoặc để nguyên. Hội thoại: とく.'),
+   U('Vてある','Đã được làm sẵn (còn nguyên)','Tha động từ + てある: trạng thái do ai đó cố ý tạo ra. Chủ thể là đồ vật + が.'),
+   U('Vていく / Vてくる','Đi… / … dần lên; … đến nay','① Hướng di chuyển (rời xa / tiến lại). ② Thay đổi tiếp diễn về tương lai (いく) hoặc từ quá khứ đến nay (くる).'),
+   U('Vてあげる','Làm cho (người khác)','Mình làm việc gì đó cho người khác.'),
+   U('Vてくれる','(Ai đó) làm cho mình','Người khác làm cho mình hoặc người phía mình; thể hiện biết ơn.'),
+   U('Vてもらう','Được (ai đó) làm cho','Mình nhận hành động từ người khác: AにVてもらう.'),
+   U('Vてほしい','Muốn (ai đó) làm','Mong muốn người khác làm gì: AにVてほしい.'),
+   U('Vても','Dù có… cũng…','Điều kiện ngược: dù V xảy ra thì kết quả cũng không thay đổi.'),
+   U('Adj くて / で','Vừa… vừa… / Vì… nên…','Nối tính từ, danh từ hoặc chỉ lý do.')
   ],
   sentences:[
    S('Vてください','すみません、ちょっと{[待|ま]ってください}。','Xin lỗi, xin chờ một chút.'),
@@ -211,11 +212,11 @@ const VERB_FORMS=(()=>{
    R('Nhóm 3','Bất quy tắc',[['する','{しよう}'],['[来|く]る','{[来|こ]よう}']])
   ],
   uses:[
-   U('Vよう','Cùng làm… nào (thân mật)','Rủ rê bạn bè, người thân.','[帰|かえ]{ろう}'),
-   U('Vようか','Làm… nhé?','Đề nghị, hoặc tự hỏi bản thân.','[手伝|てつだ]{おうか}'),
-   U('Vようと[思|おも]う','Định làm','Ý định của người nói. Vようと思っている: ý định đã có từ trước và vẫn tiếp tục.','[習|なら]{おうと[思|おも]う}'),
-   U('Vようとする','Định làm thì… / Cố gắng làm','Ngay trước lúc bắt đầu hành động, hoặc nỗ lực làm việc gì.','[出|で]かけ{ようとする}'),
-   U('Vようとしない','Không chịu làm','Người khác không có ý định làm, dù nên làm.','[聞|き]{こうとしない}')
+   U('Vよう','Cùng làm… nào (thân mật)','Rủ rê bạn bè, người thân.'),
+   U('Vようか','Làm… nhé?','Đề nghị, hoặc tự hỏi bản thân.'),
+   U('Vようと[思|おも]う','Định làm','Ý định của người nói. Vようと思っている: ý định đã có từ trước và vẫn tiếp tục.'),
+   U('Vようとする','Định làm thì… / Cố gắng làm','Ngay trước lúc bắt đầu hành động, hoặc nỗ lực làm việc gì.'),
+   U('Vようとしない','Không chịu làm','Người khác không có ý định làm, dù nên làm.')
   ],
   sentences:[
    S('Vよう','もう[遅|おそ]いから、[帰|かえ]{ろう}。','Muộn rồi, về thôi.'),
@@ -232,11 +233,11 @@ const VERB_FORMS=(()=>{
    R('Nhóm 3','Bất quy tắc',[['する','{できる}'],['[来|く]る','{[来|こ]られる}'],['[運転|うんてん]する','[運転|うんてん]{できる}']])
   ],
   uses:[
-   U('Nが V(khả năng)','Có thể làm…','Năng lực của người hoặc khả năng do điều kiện cho phép.','[漢字|かんじ]が[読|よ]{める}'),
-   U('V(khả năng)ようになる','Trở nên có thể…','Thay đổi từ không làm được sang làm được.','[話|はな]{せるようになる}'),
-   U('V(khả năng)ように','Để có thể…','Mục đích là một trạng thái hoặc khả năng (không có chủ ý trực tiếp).','[聞|き]{こえるように}'),
-   U('V(khả năng, phủ định)','Không thể làm','Chia như nhóm 2: 書けない, 食べられない.','[食|た]べ{られない}'),
-   U('[見|み]える / [聞|き]こえる','Nhìn thấy / Nghe thấy (tự nhiên)','Khác 見られる / 聞ける (có cơ hội, điều kiện để xem / nghe).','[山|やま]が[見|み]{える}')
+   U('Nが V(khả năng)','Có thể làm…','Năng lực của người hoặc khả năng do điều kiện cho phép.'),
+   U('V(khả năng)ようになる','Trở nên có thể…','Thay đổi từ không làm được sang làm được.'),
+   U('V(khả năng)ように','Để có thể…','Mục đích là một trạng thái hoặc khả năng (không có chủ ý trực tiếp).'),
+   U('V(khả năng, phủ định)','Không thể làm','Chia như nhóm 2: 書けない, 食べられない.'),
+   U('[見|み]える / [聞|き]こえる','Nhìn thấy / Nghe thấy (tự nhiên)','Khác 見られる / 聞ける (có cơ hội, điều kiện để xem / nghe).')
   ],
   sentences:[
    S('Nが V(khả năng)','[私|わたし]は[日本語|にほんご]の[新聞|しんぶん]が{[読|よ]めます}。','Tôi có thể đọc báo tiếng Nhật.'),
@@ -253,19 +254,20 @@ const VERB_FORMS=(()=>{
    R('Nhóm 3','Bất quy tắc',[['する','{される}'],['[来|く]る','{[来|こ]られる}'],['[招待|しょうたい]する','[招待|しょうたい]{される}']])
   ],
   uses:[
-   U('N1はN2にVられる','N1 bị / được N2 làm','Bị động trực tiếp: N1 là người nhận hành động.','[褒|ほ]め{られる}'),
-   U('N1はN2にN3をVられる','N1 bị N2 làm gì đó với N3 (của N1)','N3 là đồ vật, bộ phận cơ thể thuộc về N1.','[足|あし]を[踏|ふ]{まれる}'),
-   U('Bị động gián tiếp (迷惑)','Bị phiền vì…','Dùng cả với nội động từ; chủ ngữ chịu ảnh hưởng xấu.','[雨|あめ]に[降|ふ]{られる}'),
-   U('NはN(người)によってVられる','… được (ai) tạo ra / phát minh','Sự thật khách quan, tác phẩm, phát minh, công trình.','[建|た]て{られる}'),
-   U('Nが/はVられる (khách quan)','… được làm (không nêu chủ thể)','Thông báo, sự kiện, tin tức; không cần nói ai làm.','[開|ひら]{かれる}'),
-   U('Vられる (tôn kính)','(Người trên) làm…','Cùng hình thức bị động nhưng dùng để tôn kính hành động của người trên.','[来|こ]{られる}')
+   U('N1はN2にVられる','N1 bị / được N2 làm','Bị động trực tiếp: N1 là người nhận hành động.'),
+   U('N1はN2にN3をVられる','N1 bị N2 làm gì đó với N3 (của N1)','N3 là đồ vật, bộ phận cơ thể thuộc về N1.'),
+   U('Bị động gián tiếp (迷惑)','Bị phiền vì…','Dùng cả với nội động từ; chủ ngữ chịu ảnh hưởng xấu.'),
+   U('NはN(người)によってVられる','… được (ai) tạo ra / phát minh','Sự thật khách quan, tác phẩm, phát minh, công trình.'),
+   U('Nが/はVられる (khách quan)','… được làm (không nêu chủ thể)','Thông báo, sự kiện, tin tức; không cần nói ai làm.'),
+   U('Vられる (tôn kính)','(Người trên) làm…','Cùng hình thức bị động nhưng dùng để tôn kính hành động của người trên.')
   ],
   sentences:[
    S('N1はN2にVられる','[私|わたし]は[先生|せんせい]に{[褒|ほ]められました}。','Tôi được thầy giáo khen.'),
    S('N1はN2にN3をVられる','[電車|でんしゃ]で[隣|となり]の[人|ひと]に[足|あし]を{[踏|ふ]まれました}。','Trên tàu tôi bị người bên cạnh giẫm vào chân.'),
    S('Bị động gián tiếp (迷惑)','[帰|かえ]りに[雨|あめ]に{[降|ふ]られて}、びしょびしょになった。','Trên đường về bị mưa nên ướt sũng.'),
-   S('NはN(người)によってVられる','この[寺|てら]は800[年前|ねんまえ]に{[建|た]てられました}。','Ngôi chùa này được xây cách đây 800 năm.'),
+   S('NはN(người)によってVられる','『[坊|ぼ]っちゃん』は[夏目漱石|なつめそうせき]によって{[書|か]かれました}。','"Botchan" được Natsume Soseki viết.'),
    S('Nが/はVられる (khách quan)','[来年|らいねん]、この[町|まち]でオリンピックが{[開|ひら]かれます}。','Năm sau Thế vận hội sẽ được tổ chức ở thành phố này.'),
+   S('Nが/はVられる (khách quan)','この[寺|てら]は800[年前|ねんまえ]に{[建|た]てられました}。','Ngôi chùa này được xây cách đây 800 năm.'),
    S('Vられる (tôn kính)','[社長|しゃちょう]は[明日|あした][大阪|おおさか]へ{[行|い]かれます}。','Ngày mai giám đốc sẽ đi Osaka.')
   ]},
 
@@ -276,11 +278,11 @@ const VERB_FORMS=(()=>{
    R('Nhóm 3','Bất quy tắc',[['する','{させる}'],['[来|く]る','{[来|こ]させる}'],['[心配|しんぱい]する','[心配|しんぱい]{させる}']])
   ],
   uses:[
-   U('N1はN2をVさせる (nội động từ)','N1 bắt / cho N2 làm','Với nội động từ (行く, 走る…), người bị sai khiến đi với を.','[走|はし]{らせる}'),
-   U('N1はN2にN3をVさせる (tha động từ)','N1 bắt / cho N2 làm N3','Với tha động từ, người bị sai khiến đi với に vì を đã dùng cho tân ngữ.','[掃除|そうじ]を{させる}'),
-   U('Vさせる (cảm xúc)','Làm cho (ai) cảm thấy…','Với động từ cảm xúc: 心配させる, 笑わせる, 泣かせる.','[心配|しんぱい]{させる}'),
-   U('Vさせてください','Xin hãy cho tôi làm','Xin phép làm việc gì một cách lịch sự.','[休|やす]{ませてください}'),
-   U('Vさせていただけませんか','Cho phép tôi làm… được không ạ?','Xin phép rất lịch sự với người trên.','[帰|かえ]{らせていただけませんか}')
+   U('N1はN2をVさせる (nội động từ)','N1 bắt / cho N2 làm','Với nội động từ (行く, 走る…), người bị sai khiến đi với を.'),
+   U('N1はN2にN3をVさせる (tha động từ)','N1 bắt / cho N2 làm N3','Với tha động từ, người bị sai khiến đi với に vì を đã dùng cho tân ngữ.'),
+   U('Vさせる (cảm xúc)','Làm cho (ai) cảm thấy…','Với động từ cảm xúc: 心配させる, 笑わせる, 泣かせる.'),
+   U('Vさせてください','Xin hãy cho tôi làm','Xin phép làm việc gì một cách lịch sự.'),
+   U('Vさせていただけませんか','Cho phép tôi làm… được không ạ?','Xin phép rất lịch sự với người trên.')
   ],
   sentences:[
    S('N1はN2をVさせる (nội động từ)','コーチは[選手|せんしゅ]を[毎日|まいにち]10キロ{[走|はし]らせます}。','Huấn luyện viên bắt các cầu thủ chạy 10 km mỗi ngày.'),
@@ -297,7 +299,7 @@ const VERB_FORMS=(()=>{
    R('Nhóm 3','Bất quy tắc',[['する','{させられる}'],['[来|く]る','{[来|こ]させられる}']])
   ],
   uses:[
-   U('N1はN2にVさせられる','N1 bị N2 bắt phải làm','Người nói làm việc đó không phải theo ý mình, thường kèm cảm giác khó chịu.','[待|ま]{たされる}')
+   U('N1はN2にVさせられる','N1 bị N2 bắt phải làm','Người nói làm việc đó không phải theo ý mình, thường kèm cảm giác khó chịu.')
   ],
   sentences:[
    S('N1はN2にVさせられる','[子供|こども]のころ、[母|はは]に[嫌|きら]いな[野菜|やさい]を{[食|た]べさせられました}。','Hồi nhỏ tôi bị mẹ bắt ăn rau mình ghét.'),
@@ -315,10 +317,10 @@ const VERB_FORMS=(()=>{
    R('Tính từ な / Danh từ','Thêm なら(ば)',[['[暇|ひま]','[暇|ひま]{なら}'],['[雨|あめ]','[雨|あめ]{なら}']])
   ],
   uses:[
-   U('Vば、…','Nếu… thì…','Điều kiện giả định; vế sau thường là kết quả, không phải ý chí khi vế trước là động từ hành động.','[急|いそ]{げば}'),
-   U('Vば Vるほど','Càng… càng…','Mức độ thay đổi tương ứng.','[読|よ]{めば}[読|よ]{むほど}'),
-   U('Vばいい','Chỉ cần… là được / Nên…','Hỏi hoặc khuyên cách làm: どうすればいいですか.','{すればいい}'),
-   U('Adj ければ / Nなら','Nếu (tính chất) …','Điều kiện với tính từ, danh từ.','[安|やす]{ければ}')
+   U('Vば、…','Nếu… thì…','Điều kiện giả định; vế sau thường là kết quả, không phải ý chí khi vế trước là động từ hành động.'),
+   U('Vば Vるほど','Càng… càng…','Mức độ thay đổi tương ứng.'),
+   U('Vばいい','Chỉ cần… là được / Nên…','Hỏi hoặc khuyên cách làm: どうすればいいですか.'),
+   U('Adj ければ / Nなら','Nếu (tính chất) …','Điều kiện với tính từ, danh từ.')
   ],
   sentences:[
    S('Vば、…','[今|いま]{[急|いそ]げば}、[終電|しゅうでん]に[間|ま]に[合|あ]います。','Nếu bây giờ khẩn trương thì sẽ kịp chuyến tàu cuối.'),
@@ -336,11 +338,11 @@ const VERB_FORMS=(()=>{
    R('Tính từ な / Danh từ','Thêm だったら',[['[暇|ひま]','[暇|ひま]{だったら}'],['[雨|あめ]','[雨|あめ]{だったら}']])
   ],
   uses:[
-   U('Vたら (giả định)','Nếu… thì…','Giả định một việc có thể xảy ra hoặc không.','[当|あ]{たったら}'),
-   U('Vたら (khi đã chắc chắn)','Khi… xong thì…','Việc chắc chắn sẽ xảy ra; vế sau làm sau khi vế trước hoàn tất.','[着|つ]{いたら}'),
-   U('Vたら、… た (phát hiện)','Khi… thì (phát hiện ra)…','Vế sau ở quá khứ, là điều bất ngờ phát hiện ra.','[開|あ]け{たら}'),
-   U('Vたらどうですか','Thử… xem sao?','Khuyên nhủ, gợi ý nhẹ nhàng.','[聞|き]{いたらどうですか}'),
-   U('よかったら','Nếu được thì…','Mời mọc, đề nghị lịch sự.','{よかったら}')
+   U('Vたら (giả định)','Nếu… thì…','Giả định một việc có thể xảy ra hoặc không.'),
+   U('Vたら (khi đã chắc chắn)','Khi… xong thì…','Việc chắc chắn sẽ xảy ra; vế sau làm sau khi vế trước hoàn tất.'),
+   U('Vたら、… た (phát hiện)','Khi… thì (phát hiện ra)…','Vế sau ở quá khứ, là điều bất ngờ phát hiện ra.'),
+   U('Vたらどうですか','Thử… xem sao?','Khuyên nhủ, gợi ý nhẹ nhàng.'),
+   U('よかったら','Nếu được thì…','Mời mọc, đề nghị lịch sự.')
   ],
   sentences:[
    S('Vたら (giả định)','[宝|たから]くじが{[当|あ]たったら}、[世界|せかい][旅行|りょこう]をしたいです。','Nếu trúng xổ số, tôi muốn đi du lịch vòng quanh thế giới.'),
@@ -357,9 +359,9 @@ const VERB_FORMS=(()=>{
    R('Nhóm 3','Bất quy tắc',[['する','{しろ}／{せよ}'],['[来|く]る','{[来|こ]い}']])
   ],
   uses:[
-   U('V(mệnh lệnh)','Làm đi! / Hãy…!','Ra lệnh mạnh, khẩn cấp, biển báo giao thông, cổ vũ.','[逃|に]げ{ろ}'),
-   U('V(mệnh lệnh)と[言|い]う','Nói / bảo là hãy…','Trích dẫn gián tiếp mệnh lệnh, không mang sắc thái thô lỗ.','[来|こ]{いと[言|い]われる}'),
-   U('Vなさい','Hãy… (nhẹ hơn)','Gốc ます + なさい; xem thêm ở "Thể ます".','[書|か]{きなさい}')
+   U('V(mệnh lệnh)','Làm đi! / Hãy…!','Ra lệnh mạnh, khẩn cấp, biển báo giao thông, cổ vũ.'),
+   U('V(mệnh lệnh)と[言|い]う','Nói / bảo là hãy…','Trích dẫn gián tiếp mệnh lệnh, không mang sắc thái thô lỗ.'),
+   U('Vなさい','Hãy… (nhẹ hơn)','Gốc ます + なさい; xem thêm ở "Thể ます".')
   ],
   sentences:[
    S('V(mệnh lệnh)','[危|あぶ]ない!{[逃|に]げろ}!','Nguy hiểm! Chạy đi!'),
@@ -373,9 +375,9 @@ const VERB_FORMS=(()=>{
    R('Mọi nhóm','Thể từ điển + な',[['[書|か]く','[書|か]く{な}'],['[食|た]べる','[食|た]べる{な}'],['する','する{な}'],['[来|く]る','[来|く]る{な}']])
   ],
   uses:[
-   U('Vるな','Cấm làm! / Đừng làm!','Cấm đoán trực tiếp, mạnh.','[入|はい]る{な}'),
-   U('Vるなと[言|い]う','Bảo là đừng…','Trích dẫn lời cấm đoán.','[遅|おく]れる{なと[言|い]われる}'),
-   U('Vないで','Đừng… (mềm hơn)','Cách nói thân mật, nhẹ nhàng hơn Vるな.','[泣|な]{かないで}')
+   U('Vるな','Cấm làm! / Đừng làm!','Cấm đoán trực tiếp, mạnh.'),
+   U('Vるなと[言|い]う','Bảo là đừng…','Trích dẫn lời cấm đoán.'),
+   U('Vないで','Đừng… (mềm hơn)','Cách nói thân mật, nhẹ nhàng hơn Vるな.')
   ],
   sentences:[
    S('Vるな','ここに[入|はい]る{な}。','Cấm vào đây.'),
@@ -407,13 +409,12 @@ const VERB_GROUPS=[
  function renderTabs(){tabs.innerHTML=VERB_FORMS.map(f=>`<button type="button" class="form-tab ${f.id===selected?'primary':'secondary'}" data-form="${f.id}" aria-pressed="${f.id===selected}">${esc(f.name)}<small lang="ja">${esc(f.jp)}</small></button>`).join('');tabs.querySelectorAll('[data-form]').forEach(b=>b.onclick=()=>{select(b.dataset.form,true);});}
  function render(){const f=VERB_FORMS.find(x=>x.id===selected)||VERB_FORMS[0];
   const rules=f.rules.map(r=>`<div class="form-rule"><div class="form-rule-head"><span class="chip">${esc(r.group)}</span><span>${jp(r.rule)}</span></div><div class="form-conj">${r.examples.map(([a,b])=>`<div class="form-pair" lang="ja"><span class="jp">${jp(a)}</span><span class="form-arrow" aria-hidden="true">→</span><span class="jp">${jp(b)}</span>${voice(b)}</div>`).join('')}</div></div>`).join('');
-  const uses=f.uses.map((u,i)=>`<div class="form-use"><div class="form-use-head"><span class="form-num">${i+1}</span><strong class="jp form-pattern" lang="ja">${GrammarLink.name(u.pattern,'',jp(u.pattern))}</strong><span class="form-meaning">${esc(u.meaning)}</span></div><p class="muted">${jp(u.usage)}</p><div class="form-example-word" lang="ja"><span class="muted">Ví dụ từ:</span> <span class="jp">${jp(u.example)}</span>${voice(u.example)}</div></div>`).join('');
-  const order=new Map(f.uses.map((u,i)=>[u.pattern,i+1]));
-  const sentences=f.sentences.map(s=>`<div class="form-sentence"><span class="chip">${order.has(s.pattern)?order.get(s.pattern)+' · ':''}${jp(s.pattern)}</span><div class="form-sentence-line"><span class="jp" lang="ja">${jp(s.ja)}</span>${voice(s.ja)}</div><p class="translation">${esc(s.vi)}</p></div>`).join('');
+  const sentence=x=>`<div class="form-sentence"><div class="form-sentence-line"><span class="jp" lang="ja">${jp(x.ja)}</span>${voice(x.ja)}</div><p class="translation">${esc(x.vi)}</p></div>`;
+  const examples=p=>{const list=f.sentences.filter(x=>x.pattern===p);return list.length?`<div class="form-examples"><span class="muted">Ví dụ:</span><div>${list.map(sentence).join('')}</div></div>`:'';};
+  const uses=f.uses.map((u,i)=>`<div class="form-use"><div class="form-use-head"><span class="form-num">${i+1}</span><strong class="jp form-pattern" lang="ja">${GrammarLink.name(u.pattern,'',jp(u.pattern))}</strong><span class="form-meaning">${esc(u.meaning)}</span></div><p class="muted">${jp(u.usage)}</p>${examples(u.pattern)}</div>`).join('');
   detail.innerHTML=`<div class="panel"><span class="eyebrow">${esc(f.jp)}</span><h3>${esc(f.name)}</h3><p class="muted">${jp(f.summary)}</p></div>
   <div class="panel"><span class="eyebrow">01 / CÁCH CHIA</span><h3>Cấu trúc chuyển sang ${esc(f.name)}</h3>${rules}</div>
-  <div class="panel"><span class="eyebrow">02 / CẤU TRÚC SỬ DỤNG</span><h3>Các mẫu dùng ${esc(f.name)}</h3>${uses}</div>
-  <div class="panel"><span class="eyebrow">03 / VÍ DỤ CÂU</span><h3>Ví dụ câu</h3>${sentences}</div>`;
+  <div class="panel"><span class="eyebrow">02 / CẤU TRÚC SỬ DỤNG</span><h3>Các mẫu dùng ${esc(f.name)}</h3>${uses}</div>`;
   if(typeof wireVocab==='function')wireVocab(detail);}
  function select(id,scroll){if(typeof stopVocabVoice==='function')stopVocabVoice();selected=id;try{localStorage.setItem(KEY,id);}catch{}renderTabs();render();if(scroll)detail.scrollIntoView({behavior:'smooth',block:'start'});}
  renderTabs();render();if(typeof wireVocab==='function')wireVocab(groups);
