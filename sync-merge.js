@@ -24,7 +24,7 @@ const SyncMerge=(()=>{
   // Hai máy cùng tăng một lượng bằng nhau vẫn là hai lần học, nên không rút gọn khi l bằng r.
   if(l===undefined)return r;if(r===undefined)return l;if(!known&&eq(l,r))return l;if(b!==undefined&&eq(l,b))return r;if(b!==undefined&&eq(r,b))return l;
   const studyMs=Math.min(86400000,count(dayMs(b),dayMs(l),dayMs(r),known)),localLeads=dayMs(l)-dayMs(b)>=dayMs(r)-dayMs(b);
-  const out=merge(b,l,r,(x,y,z)=>localLeads?y:z);out.studyMs=studyMs;out.seconds=Math.floor(studyMs/1000);out.complete=out.seconds>=300;return out;
+  const out={...merge(b,l,r,(x,y,z)=>localLeads?y:z)};out.studyMs=studyMs;out.seconds=Math.floor(studyMs/1000);out.complete=out.seconds>=300;return out;
  }
  const wordTie=(b,l,r,k)=>k==='learned'?!!(l||r):k==='first'?(l<r?l:r):k==='last'?(l>r?l:r):(l===''||l==null)?r:l;
  const words=(b,l,r)=>each(b,l,r,(x,y,z)=>merge(x,y,z,wordTie));
@@ -99,12 +99,14 @@ const SyncMerge=(()=>{
   return Object.assign(out,pick||{});
  }
 
+ // Phía không đổi thì lấy nguyên phía kia, kể cả thứ tự; nếu không hai máy có thứ tự khác nhau sẽ ghi qua ghi lại mãi.
  function list(b,l,r,key){
+  if(eq(l,r)||b&&eq(r,b))return l||[];if(b&&eq(l,b))return r||[];
   const map=a=>{const m={},seen={};for(const x of a||[]){const k=key(x);seen[k]=(seen[k]||0)+1;m[k+'\u0000'+seen[k]]=x;}return m;};
   return Object.values(each(map(b),map(l),map(r),(x,y,z)=>merge(x,y,z)));
  }
  function mergeLibrary(b,l,r){
-  const by=k=>x=>String(x?.[k]??''),all=x=>JSON.stringify(x);
+  const by=k=>x=>String(x?.[k]??''),all=x=>JSON.stringify(x,isObj(x)?Object.keys(x).sort():undefined);
   return {format:'nihongo-library-v1',grammar:list(b?.grammar,l.grammar,r.grammar,by('id')),known_vocab:list(b?.known_vocab,l.known_vocab,r.known_vocab,all),sources:list(b?.sources,l.sources,r.sources,by('name')),imports:list(b?.imports,l.imports,r.imports,by('name'))};
  }
  // Thư mục mở cho mọi người có link sửa, nên dữ liệu tải về phải được kiểm tra trước khi dùng.

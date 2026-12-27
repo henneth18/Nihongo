@@ -114,10 +114,11 @@ const DriveSync=(()=>{
    for(const k of DOCS)if(pending[k]&&chain(k).includes(pending[k].rev)){base[k]=pending[k];await put({['base:'+k]:base[k],['pending:'+k]:undefined});}
    const need=DOCS.filter(k=>remote.files[k]?.same&&remote.files[k].rev!==base[k]?.rev);if(need.length)throw fail('SERVER');
    if(link!==target)return;if(busy())throw fail('WAIT');
+   const got={};for(const k of DOCS){const f=remote.files[k];if(f&&!f.same)got[k]=await open(k,f.data);}
    const local=await snapshot(base.progress?.data?.job),next={},bases={};
    for(const k of DOCS){
     const f=remote.files[k];if(!f){bases['base:'+k]=undefined;continue;}
-    const data=f.same?base[k].data:await open(k,f.data),b=base[k]?.data;
+    const data=f.same?base[k].data:got[k],b=base[k]?.data;
     const mine=local[k];if(k==='progress'&&untouchedToday(b)&&!SyncMerge.eq(data,b))delete mine.progress.days[today()];
     const merged=SyncMerge[k](b,mine,data);if(!SyncMerge.eq(merged,local[k]))next[k]=merged;
     bases['base:'+k]={rev:f.rev,data,lineage:chain(k).slice(1),z:f.same?!!base[k].z:SyncPack.packed(f.data)};
