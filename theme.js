@@ -11,7 +11,7 @@
  const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
  const best=bg=>contrast('#ffffff',bg)>contrast('#000000',bg)?'#ffffff':'#000000';
  const defaults=mode=>mode==='dark'?{bg:'#141b19',paper:'#202b27',ink:'#e4eee8',accent:'#28684f'}:{bg:'#f6f7f3',paper:'#ffffff',ink:'#202c28',accent:'#27654f'};
- let normal='light',active=false,colors=null;
+ let normal='light',active=false,colors=null,eclipse=null;
  try{if(localStorage.getItem(key)==='dark')normal='dark';const data=JSON.parse(localStorage.getItem(customKey)||'null');if(data&&['bg','paper','ink','accent'].every(k=>valid(data.colors?.[k]))){colors=data.colors;active=data.active===true;}else{const old=localStorage.getItem(oldKey);if(valid(old)){const d=normal==='dark';colors={bg:mix(d?'#14171b':'#f7f7f7',old,d?.12:.045),paper:mix(d?'#22262b':'#ffffff',old,d?.14:.025),ink:d?mix('#f3f5f7',old,.07):mix('#20242a',old,.12),accent:old};active=true;}}}catch{}
  const fields=['bg','paper','ink','accent'];
  const props=['bg','paper','ink','muted','green','dark','line','sage','accent','custom-soft','custom-action','custom-action-ink','custom-hover','custom-hover-ink','custom-ruby','custom-hero','custom-hero-end','custom-danger','custom-danger-bg','custom-danger-ink','custom-danger-line','custom-scheme'];
@@ -29,7 +29,7 @@
      for(const [k,v] of Object.entries(values))root.style.setProperty('--'+k,v);
    }else props.forEach(k=>root.style.removeProperty('--'+k));
    const toggle=document.getElementById('themeToggle');if(!toggle)return;
-   toggle.hidden=active;toggle.setAttribute('aria-pressed',String(normal==='dark'));toggle.setAttribute('aria-label',normal==='dark'?'Bật chế độ sáng':'Bật chế độ tối');document.getElementById('themeIcon').textContent=normal==='dark'?'☀':'☾';document.getElementById('themeLabel').textContent=normal==='dark'?'Chế độ sáng':'Chế độ tối';
+   toggle.hidden=active;toggle.title=normal==='dark'?'Bật chế độ sáng':'Bật chế độ tối';if(eclipse)eclipse.sync(normal==='dark');else toggle.setAttribute('aria-checked',String(normal==='dark'));
    document.getElementById('paletteToggle').setAttribute('data-active',String(active));
    const c=colors||defaults(normal);for(const k of fields){document.getElementById('custom-'+k).value=c[k];document.getElementById('hex-'+k).textContent=c[k].toUpperCase();}
    document.getElementById('paletteMode').textContent=active?'Đang dùng giao diện tùy chỉnh':'Đang dùng giao diện '+(normal==='dark'?'tối':'sáng');
@@ -46,6 +46,8 @@
  document.getElementById('paletteReset').addEventListener('click',()=>{colors=defaults(normal);apply();});
  document.addEventListener('pointerdown',e=>{if(!panel.hidden&&!panel.contains(e.target)&&!toggle.contains(e.target))show(false);});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();show(false,true);}});
- document.getElementById('themeToggle').addEventListener('click',()=>{if(active)return;normal=normal==='dark'?'light':'dark';save();render();});
+ // Nút nhật thực (eclipse.js): lưu lựa chọn ngay khi đổi, còn giao diện đổi đúng lúc trời tối hoặc sáng
+ if(typeof Eclipse==='object')eclipse=Eclipse.mount(document.getElementById('themeToggle'),{dark:()=>normal==='dark',store(d){normal=d?'dark':'light';save();},show(d){if(active)return;if(d===(normal==='dark')){const e=eclipse;eclipse=null;render();eclipse=e;}else root.dataset.theme=d?'dark':'light';}});
+ else document.getElementById('themeToggle').addEventListener('click',()=>{if(active)return;normal=normal==='dark'?'light':'dark';save();render();});
  });
 })();
